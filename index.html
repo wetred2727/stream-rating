@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Стрим-камера</title>
+<title>Стрім-камера</title>
 <style>
 :root{color-scheme:dark;--bg:#000;--glass:rgba(0,0,0,.55);--fg:#fff;--mut:#bbb;--acc:#ff2d6f;--line:rgba(255,255,255,.18)}
 *{box-sizing:border-box}
@@ -29,8 +29,6 @@ input{flex:1;font:inherit;color:var(--fg);background:#262626;border:1px solid va
 .pl{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .pi{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:#222;border:1px solid transparent}
 .pi.sel{border-color:var(--acc)}.pn{flex:1;min-width:0}.pp{border-radius:999px;padding:8px 14px;font-size:16px;background:var(--acc);border-color:var(--acc);margin-left:8px}.pi small{color:var(--mut)}
-.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
-.keys button{border-radius:12px;padding:14px 0;font-size:18px;font-weight:700;background:#2a2a2a}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .acts button{border-radius:12px;padding:10px 12px;font-size:14px}
 .hide{display:none!important}
@@ -41,25 +39,24 @@ input{flex:1;font:inherit;color:var(--fg);background:#262626;border:1px solid va
 <div id="msg"></div>
 
 <div id="board"><h3>Рейтинг</h3><div id="list"></div></div>
-<div id="now"><div><div class="t">Сейчас оценивают</div><div class="nm" id="nn">—</div></div><div class="sc" id="ns">–</div></div>
+<div id="now"><div><div class="t">Зараз оцінюють</div><div class="nm" id="nn">—</div></div><div style="display:flex;align-items:center;gap:12px"><button id="np" class="pp hide">▶</button><div class="sc" id="ns">–</div></div></div>
 
 <div id="bar">
   <button id="flip">🔄 Камера</button>
-  <button id="open" class="p">⭐ Оценки</button>
+  <button id="open" class="p">⭐ Оцінки</button>
   <button id="ov">👁 Оверлей</button>
 </div>
 
 <div id="sheet">
-  <div class="add"><input id="tt" placeholder="Ник TikTok (без @)"><button class="p" id="ttb">Подключить</button></div>
-  <div class="add"><input id="tg" placeholder="Токен Telegram-бота (необязательно)" type="password"><button id="tgb">OK</button></div>
+  <div class="add"><input id="tt" placeholder="Нік TikTok (без @)"><button class="p" id="ttb">Підключити</button></div>
+  <div class="add"><input id="tg" placeholder="Токен Telegram-бота (необов’язково)" type="password"><button id="tgb">OK</button></div>
   <div id="st" style="color:#bbb;font-size:13px;margin:-4px 0 14px"></div>
-  <div class="add"><input id="inp" placeholder="Исполнитель / песня" maxlength="40"><button class="p" id="addb">Добавить</button></div>
+  <div class="add"><input id="inp" placeholder="Виконавець / трек" maxlength="40"><button class="p" id="addb">Додати</button></div>
   <div class="pl" id="pl"></div>
-  <div class="keys" id="keys"></div>
   <div class="acts">
-    <button id="undo">↩ Отменить оценку</button>
-    <button id="del">🗑 Удалить исполнителя</button>
-    <button id="reset">Сбросить всё</button>
+    <button id="undo">↩ Скасувати оцінку</button>
+    <button id="del">🗑 Видалити виконавця</button>
+    <button id="reset">Скинути все</button>
     <button id="close" class="p">Готово</button>
   </div>
 </div>
@@ -75,46 +72,46 @@ var stream=null;
 function cam(){
   if(stream)stream.getTracks().forEach(function(t){t.stop()});
   var m=$('msg');m.style.display='none';
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){m.textContent='Камера недоступна. Откройте ссылку в Safari/Chrome по https.';m.style.display='flex';return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){m.textContent='Камера недоступна. Відкрийте посилання в Safari/Chrome через https.';m.style.display='flex';return}
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:S.facing},width:{ideal:1280},height:{ideal:720}},audio:false})
   .then(function(s){stream=s;$('v').srcObject=s})
-  .catch(function(){m.textContent='Нет доступа к камере. Разрешите камеру для сайта в настройках браузера.';m.style.display='flex'});
+  .catch(function(){m.textContent='Немає доступу до камери. Дозвольте камеру для сайту в налаштуваннях браузера.';m.style.display='flex'});
 }
+$('np').onclick=function(){play(S.cur)};
 $('flip').onclick=function(){S.facing=S.facing==='user'?'environment':'user';cam()};
 function render(){
   var order=S.p.map(function(x,i){return{x:x,i:i}}).sort(function(a,b){return avg(b.x.s)-avg(a.x.s)});
   $('list').innerHTML=order.length?order.slice(0,6).map(function(o,k){
-    return '<div class="row'+(o.i===S.cur?' cur':'')+'"><span class="n">'+(k+1)+'</span><span class="nm">'+esc(o.x.n)+'</span><span class="av">'+(o.x.s.length?avg(o.x.s).toFixed(1):'–')+'</span></div>'}).join(''):'<div class="row"><span class="nm" style="color:#bbb">Пока пусто</span></div>';
+    return '<div class="row'+(o.i===S.cur?' cur':'')+'"><span class="n">'+(k+1)+'</span><span class="nm">'+esc(o.x.n)+'</span><span class="av">'+(o.x.s.length?avg(o.x.s).toFixed(1):'–')+'</span></div>'}).join(''):'<div class="row"><span class="nm" style="color:#bbb">Поки порожньо</span></div>';
   var c=S.p[S.cur];
   $('nn').textContent=c?c.n:'—';
   $('ns').textContent=c&&c.s.length?avg(c.s).toFixed(1):'–';
+  var np=$('np');if(c&&c.a){np.classList.remove('hide');np.textContent=c.id===pid?'⏹':'▶'}else np.classList.add('hide');
   $('pl').innerHTML=S.p.map(function(x,i){
-    return '<div class="pi'+(i===S.cur?' sel':'')+'" data-i="'+i+'"><span class="pn">'+esc(x.n)+'<br><small>'+(x.s.length?avg(x.s).toFixed(1)+' · '+x.s.length+' оц.':'нет оценок')+'</small></span>'+(x.a?'<button class="pp" data-i="'+i+'">'+(x.id===pid?'⏹':'▶')+'</button>':'')+'</div>'}).join('');
+    return '<div class="pi'+(i===S.cur?' sel':'')+'" data-i="'+i+'"><span class="pn">'+esc(x.n)+'<br><small>'+(x.s.length?avg(x.s).toFixed(1)+' · '+x.s.length+' оц.':'немає оцінок')+(x.a?'':' · без аудіо')+'</small></span>'+(x.a?'<button class="pp" data-i="'+i+'">'+(x.id===pid?'⏹':'▶')+'</button>':'')+'</div>'}).join('');
   [].forEach.call($('pl').querySelectorAll('.pi'),function(el){el.onclick=function(){api('sel',+el.dataset.i)}});
   [].forEach.call($('pl').querySelectorAll('.pp'),function(b){b.onclick=function(e){e.stopPropagation();play(+b.dataset.i)}});
 }
-(function(){var h='';for(var i=1;i<=10;i++)h+='<button data-s="'+i+'">'+i+'</button>';$('keys').innerHTML=h;
- [].forEach.call($('keys').children,function(b){b.onclick=function(){api('score',+b.dataset.s)}})})();
 function add(){var v=$('inp').value.trim();if(!v)return;api('add',v);$('inp').value=''}
 $('addb').onclick=add;
 $('inp').onkeydown=function(e){if(e.key==='Enter')add()};
 $('undo').onclick=function(){api('undo')};
 $('del').onclick=function(){api('del')};
-$('reset').onclick=function(){if(confirm('Удалить всех исполнителей и оценки?'))api('reset')};
+$('reset').onclick=function(){if(confirm('Видалити всіх виконавців і оцінки?'))api('reset')};
 $('open').onclick=function(){$('sheet').classList.add('open')};
 $('close').onclick=function(){$('sheet').classList.remove('open')};
 var ovOn=true;
 $('ov').onclick=function(){ovOn=!ovOn;$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn)};
 $('ttb').onclick=function(){api('tt',$('tt').value)};
 $('tgb').onclick=function(){api('tg',$('tg').value);$('tg').value=''};
-var T={off:'TikTok не подключён',connecting:'Подключаюсь к TikTok…',live:'✅ Чат TikTok подключён',wait:'⏳ Ждём начала эфира…'};
+var T={off:'TikTok не підключено',connecting:'Підключаюсь до TikTok…',live:'✅ Чат TikTok підключено',wait:'⏳ Чекаємо початку ефіру…'};
 var au=null,pid=null;
 function stopAu(){if(au){au.pause();au=null}pid=null}
 function play(i){var x=S.p[i];if(!x||!x.a)return;if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio('/audio/'+x.id);au.onended=function(){stopAu();render()};au.onerror=function(){stopAu();render()};au.play().catch(function(){stopAu();render()});api('sel',i);render()}
 var es=new EventSource('/events');
 es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
-  $('st').textContent=T[d.st]+(d.tg?' · Telegram-бот подключён':'')};
+  $('st').textContent=T[d.st]+(d.tg?' · Telegram-бот підключено':'')};
 render();cam();
 </script>
 </body>
