@@ -26,9 +26,9 @@ var $=function(i){return document.getElementById(i)},A='',R={};
 try{A=localStorage.getItem('sa')||''}catch(e){}
 var T={off:'TikTok не підключено',connecting:'підключається',live:'в ефірі',wait:'чекає ефіру'};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function login(){A=prompt('Пароль адміністратора')||'';try{localStorage.setItem('sa',A)}catch(e){}call('list')}
+function login(m){$('l').innerHTML='<p>'+(m||'Введіть пароль адміністратора.')+'</p><div class="add"><input id="pw" type="password" placeholder="Пароль"><button class="p" id="go">Увійти</button></div>';$('go').onclick=function(){A=$('pw').value;try{localStorage.setItem('sa',A)}catch(e){}call('list')}}
 function call(a,x){fetch('/admin/api',{method:'POST',headers:{'content-type':'application/json','x-key':A},body:JSON.stringify({a:a,x:x})})
- .then(function(r){if(r.status===403){$('l').innerHTML='<p>Невірний пароль або ADMIN_KEY не задано.</p><button class="p" onclick="login()">Увійти</button>';throw 0}return r.json()})
+ .then(function(r){if(r.status===403){login('Невірний пароль, або ADMIN_KEY не задано на сервері.');throw 0}return r.json()})
  .then(function(d){R={};$('l').innerHTML=d.map(function(o){R[o.id]=o;
   return '<div class="c"><b>'+esc(o.name)+'</b><small>'+(o.tt?'@'+esc(o.tt)+' · ':'')+T[o.st]+' · треків: '+o.n+'</small><div class="r"><button class="p" data-c="'+o.id+'">Копіювати посилання</button><button data-k="'+o.id+'">Новий ключ</button><button data-d="'+o.id+'">Видалити</button></div></div>'}).join('')||'<p>Поки немає ведучих.</p>'})
  .catch(function(){})}
