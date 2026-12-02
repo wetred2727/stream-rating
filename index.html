@@ -32,6 +32,8 @@ input{flex:1;font:inherit;color:var(--fg);background:#262626;border:1px solid va
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .acts button{border-radius:12px;padding:10px 12px;font-size:14px}
 .hide{display:none!important}
+h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
+.stl{font-size:14px;margin:-2px 0 4px;color:var(--mut);line-height:1.4}.stl button{padding:6px 10px;font-size:13px;margin-left:6px;border-radius:10px}
 </style>
 </head>
 <body>
@@ -43,14 +45,18 @@ input{flex:1;font:inherit;color:var(--fg);background:#262626;border:1px solid va
 
 <div id="bar">
   <button id="flip">🔄 Камера</button>
-  <button id="open" class="p">⭐ Оцінки</button>
+  <button id="open" class="p">⚙ Керування</button>
   <button id="ov">👁 Оверлей</button>
 </div>
 
 <div id="sheet">
+  <h4>TikTok</h4>
   <div class="add"><input id="tt" placeholder="Нік TikTok (без @)"><button class="p" id="ttb">Підключити</button></div>
-  <div class="add"><input id="tg" placeholder="Токен Telegram-бота (необов’язково)" type="password"><button id="tgb">OK</button></div>
-  <div id="st" style="color:#bbb;font-size:13px;margin:-4px 0 14px"></div>
+  <div class="stl" id="sttt"></div>
+  <h4>Telegram-бот <small>щоб учасники самі надсилали треки</small></h4>
+  <div class="add"><input id="tg" placeholder="Токен від @BotFather"><button id="tgb">Зберегти</button></div>
+  <div class="stl" id="sttg"></div>
+  <h4>Виконавці</h4>
   <div class="add"><input id="inp" placeholder="Виконавець / трек" maxlength="40"><button class="p" id="addb">Додати</button></div>
   <div class="pl" id="pl"></div>
   <div class="acts">
@@ -104,14 +110,16 @@ var ovOn=true;
 $('ov').onclick=function(){ovOn=!ovOn;$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn)};
 $('ttb').onclick=function(){api('tt',$('tt').value)};
 $('tgb').onclick=function(){api('tg',$('tg').value);$('tg').value=''};
-var T={off:'TikTok не підключено',connecting:'Підключаюсь до TikTok…',live:'✅ Чат TikTok підключено',wait:'⏳ Чекаємо початку ефіру…'};
+var T={off:'⚪ Не підключено. Введіть нік і натисніть «Підключити».',connecting:'🟡 Підключаюсь…',live:'🟢 Підключено, оцінки з чату йдуть.',wait:'🟡 Чекаємо початку ефіру, підключиться саме.'};
+var G={off:'⚪ Бота не підключено. Вставте токен і натисніть «Зберегти». Порожнє поле вимкне бота.',wait:'🟡 Перевіряю токен…',bad:'🔴 Токен не підійшов. У @BotFather: /mybots → ваш бот → API Token.'};
 var au=null,pid=null;
 function stopAu(){if(au){au.pause();au=null}pid=null}
 function play(i){var x=S.p[i];if(!x||!x.a)return;if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio(BASE+'/audio/'+x.id+KQ);au.onended=function(){stopAu();render()};au.onerror=function(){stopAu();render()};au.play().catch(function(){stopAu();render()});api('sel',i);render()}
 var es=new EventSource(BASE+'/events'+KQ);
 es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
-  $('st').textContent=T[d.st]+(d.tg?' · Telegram-бот підключено':'')};
+  $('sttt').textContent=T[d.st]||'';
+  var g=$('sttg');if(d.tgs==='ok'){var l='https://t.me/'+d.tgu;g.innerHTML='🟢 Бот @'+esc(d.tgu)+' підключено. Дайте учасникам посилання: '+esc(l)+' <button id="cp">Копіювати</button>';$('cp').onclick=function(){var b=this;if(navigator.clipboard)navigator.clipboard.writeText(l).then(function(){b.textContent='Скопійовано ✅'});else prompt('Посилання',l)}}else g.textContent=G[d.tgs]||G.off};
 render();cam();
 if(!ROOM){var m=$('msg');m.textContent='Немає кімнати. Відкрийте посилання від адміністратора.';m.style.display='flex'}
 </script>
