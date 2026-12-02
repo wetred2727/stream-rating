@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Адмінка</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;padding:16px;background:#111;color:#fff;font-family:system-ui,sans-serif}
+h2{margin:0 0 14px}
+.add{display:flex;gap:8px;margin-bottom:16px}
+input{flex:1;font:inherit;color:#fff;background:#262626;border:1px solid #444;border-radius:12px;padding:12px}
+button{font:inherit;color:#fff;background:#2a2a2a;border:1px solid #444;border-radius:12px;padding:10px 12px;font-size:14px}
+button.p{background:#ff2d6f;border-color:#ff2d6f;font-weight:700}
+.c{background:#1c1c1c;border-radius:14px;padding:12px;margin-bottom:10px}
+.c small{display:block;color:#aaa;margin:4px 0 10px}
+.r{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<h2>Ведучі</h2>
+<div class="add"><input id="n" placeholder="Ім’я ведучого"><button class="p" id="a">Створити</button></div>
+<div id="l"></div>
+<script>
+var $=function(i){return document.getElementById(i)},A='',R={};
+try{A=localStorage.getItem('sa')||''}catch(e){}
+var T={off:'TikTok не підключено',connecting:'підключається',live:'в ефірі',wait:'чекає ефіру'};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function login(){A=prompt('Пароль адміністратора')||'';try{localStorage.setItem('sa',A)}catch(e){}call('list')}
+function call(a,x){fetch('/admin/api',{method:'POST',headers:{'content-type':'application/json','x-key':A},body:JSON.stringify({a:a,x:x})})
+ .then(function(r){if(r.status===403){$('l').innerHTML='<p>Невірний пароль або ADMIN_KEY не задано.</p><button class="p" onclick="login()">Увійти</button>';throw 0}return r.json()})
+ .then(function(d){R={};$('l').innerHTML=d.map(function(o){R[o.id]=o;
+  return '<div class="c"><b>'+esc(o.name)+'</b><small>'+(o.tt?'@'+esc(o.tt)+' · ':'')+T[o.st]+' · треків: '+o.n+'</small><div class="r"><button class="p" data-c="'+o.id+'">Копіювати посилання</button><button data-k="'+o.id+'">Новий ключ</button><button data-d="'+o.id+'">Видалити</button></div></div>'}).join('')||'<p>Поки немає ведучих.</p>'})
+ .catch(function(){})}
+$('a').onclick=function(){var v=$('n').value.trim();if(!v)return;$('n').value='';call('add',v)};
+$('l').onclick=function(e){var b=e.target,o;
+ if(b.dataset.c){o=R[b.dataset.c];var u=location.origin+'/?room='+o.id+'&key='+o.key;
+  if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){b.textContent='Скопійовано ✅'});else prompt('Посилання',u)}
+ if(b.dataset.k&&confirm('Новий ключ? Старе посилання перестане працювати.'))call('key',b.dataset.k);
+ if(b.dataset.d&&confirm('Видалити ведучого з усіма даними?'))call('del',b.dataset.d)};
+if(A)call('list');else login();
+</script>
+</body>
+</html>
