@@ -1,87 +1,112 @@
 process.on('uncaughtException',e=>console.log('ERR',e&&e.message||e));
 process.on('unhandledRejection',e=>console.log('REJ',e&&e.message||e));
-// Рейтинг для стрима: оценки из чата TikTok + песни из Telegram
-// Ник TikTok и токен Telegram вводятся в приложении. ENV (необязательно): TIKTOK_USER, TG_TOKEN (чтобы не вводить после сна), KEY (пароль), TG_CHAT
-const http=require('http'),fs=require('fs'),path=require('path');
-const PORT=process.env.PORT||3000,KEY=process.env.KEY||'';
-const F=path.join(__dirname,'state.json');
-let S={p:[],cur:-1,tt:'',tg:''};let st='off';
-try{S=JSON.parse(fs.readFileSync(F))}catch(e){}
-// Render сбрасывает файлы при сне, поэтому ник и токен можно задать в переменных окружения
-if(!S.tt)S.tt=(process.env.TIKTOK_USER||'').replace('@','').trim();
-if(!S.tg)S.tg=process.env.TG_TOKEN||'';
-const clients=new Set();
-const view=()=>JSON.stringify({tt:S.tt,st,tg:!!S.tg,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v).concat(x.m)}))});
-function push(){try{fs.writeFileSync(F,JSON.stringify(S))}catch(e){}const d='data: '+view()+'\n\n';clients.forEach(r=>r.write(d))}
-function addSong(n,x){const o={id:Math.random().toString(36).slice(2,10),n:String(n).slice(0,80),v:{},m:[]};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)S.cur=S.p.length-1;push()}
-function vote(u,n){const c=S.p[S.cur];if(c){c.v[u]=n;push()}}
-const act={
- add:x=>addSong(x),
- sel:x=>{if(S.p[x]){S.cur=x;push()}},
- undo:()=>{const c=S.p[S.cur];if(c){if(c.m.length)c.m.pop();else{const k=Object.keys(c.v).pop();if(k)delete c.v[k]}push()}},
- del:()=>{if(S.cur>=0){S.p.splice(S.cur,1);S.cur=S.p.length?0:-1;push()}},
- reset:()=>{S.p=[];S.cur=-1;push()},
- tt:x=>{S.tt=String(x||'').replace('@','').trim();startTT();push()},
- tg:x=>{S.tg=String(x||'').trim();startTG();push()}
-};
-http.createServer((q,r)=>{
- if(q.url.startsWith('/events')){
-  r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
-  r.write('data: '+view()+'\n\n');clients.add(r);q.on('close',()=>clients.delete(r));return}
- if(q.url.startsWith('/audio/')){
-  const id=q.url.slice(7).split('?')[0],x=S.p.find(p=>p.id===id);
-  if(!x||!x.fid||!S.tg){r.writeHead(404);return r.end()}
-  (async()=>{try{
-   const j=await(await fetch(`https://api.telegram.org/bot${S.tg}/getFile?file_id=${x.fid}`)).json();if(!j.ok)throw 0;
-   const f=await fetch(`https://api.telegram.org/file/bot${S.tg}/${j.result.file_path}`);
-   const h={'content-type':x.mime||'audio/mpeg','cache-control':'private, max-age=3600'};const L=f.headers.get('content-length');if(L)h['content-length']=L;
-   r.writeHead(200,h);require('stream').Readable.fromWeb(f.body).pipe(r);
-  }catch(e){try{r.writeHead(502);r.end()}catch(e2){}}})();return}
- if(q.method==='POST'&&q.url==='/api'){
-  if(KEY&&q.headers['x-key']!==KEY){r.writeHead(403);return r.end()}
-  let b='';q.on('data',c=>b+=c);
-  q.on('end',()=>{try{const j=JSON.parse(b);act[j.a]&&act[j.a](j.x)}catch(e){}r.end('ok')});return}
- fs.readFile(path.join(__dirname,'index.html'),(e,d)=>{r.writeHead(200,{'content-type':'text/html; charset=utf-8'});r.end(d)});
-}).listen(PORT,()=>console.log('Сервер запущен, порт '+PORT));
-setInterval(()=>clients.forEach(r=>r.write(': ping\n\n')),25000);
+// SaaS: адмінка /admin, кімната = окремий ведучий (свій TikTok, бот, черга).
+// ENV: ADMIN_KEY (пароль адміна), UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN (постійне сховище), DATA_DIR (необов'язково)
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const PORT=process.env.PORT||3000,ADMIN=process.env.ADMIN_KEY||'';
+const UU=process.env.UPSTASH_REDIS_REST_URL,UT=process.env.UPSTASH_REDIS_REST_TOKEN;
+const FILE=path.join(process.env.DATA_DIR||__dirname,'state.json');
+const rand=n=>crypto.randomBytes(n).toString('hex').slice(0,n);
+let DB={rooms:{}},dirty=false;
+async function load(){
+ if(UU){const j=await(await fetch(UU+'/get/sr',{headers:{authorization:'Bearer '+UT}})).json();if(j.error)throw new Error(j.error);if(j.result)DB=JSON.parse(j.result)}
+ else{try{DB=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){}}
+ DB.rooms=DB.rooms||{}}
+async function save(){dirty=false;const s=JSON.stringify(DB);try{
+ if(UU)await fetch(UU,{method:'POST',headers:{authorization:'Bearer '+UT},body:JSON.stringify(['SET','sr',s])});else fs.writeFileSync(FILE,s);
+}catch(e){dirty=true}}
+setInterval(()=>{if(dirty)save()},3000);
+process.on('SIGTERM',async()=>{await save();process.exit(0)});
 
-// TikTok: читаем чат эфира, сообщение "1".."10" = оценка
-let conn=null,tmr=null;
-function startTT(){
- clearTimeout(tmr);
- if(conn){try{conn.disconnect()}catch(e){}conn=null}
- if(!S.tt){st='off';return}
- try{
-  const T=require('tiktok-live-connector');const C=T.WebcastPushConnection||T.TikTokLiveConnection;
-  const c=conn=new C(S.tt);st='connecting';console.log('TikTok: подключаюсь к @'+S.tt);
-  const again=()=>{if(conn!==c)return;st='wait';push();tmr=setTimeout(startTT,15000)};
-  c.on('chat',d=>{const m=String(d.comment||'').trim().match(/^(10|[1-9])$/);if(m)vote(d.uniqueId,+m[1])});
-  c.on('disconnected',again);
-  c.connect().then(()=>{if(conn===c){st='live';push();console.log('TikTok: подключено')}}).catch(e=>{console.log('TikTok ошибка:',e&&e.message||e);again()});
- }catch(e){console.log('TikTok сбой:',e&&e.message||e);st='wait';tmr=setTimeout(startTT,30000)}
+const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{}}),S_=id=>DB.rooms[id].S;
+const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v)}))})};
+function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
+function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)S.cur=S.p.length-1;push(id)}
+function vote(id,u,n){const S=S_(id),c=S.p[S.cur];if(c){c.v[u]=n;push(id)}}
+const act={
+ add:(id,x)=>addSong(id,x),
+ sel:(id,x)=>{const S=S_(id);if(Number.isInteger(x)&&S.p[x]){S.cur=x;push(id)}},
+ undo:id=>{const S=S_(id),c=S.p[S.cur];if(c){const k=Object.keys(c.v).pop();if(k)delete c.v[k];push(id)}},
+ del:id=>{const S=S_(id);if(S.cur>=0){S.p.splice(S.cur,1);S.cur=S.p.length?0:-1;push(id)}},
+ reset:id=>{const S=S_(id);S.p=[];S.cur=-1;push(id)},
+ tt:(id,x)=>{S_(id).tt=String(x||'').replace('@','').trim();startTT(id);push(id)},
+ tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)}
+};
+function stop(id){const R=rt(id);clearTimeout(R.tmr);try{R.conn&&R.conn.disconnect()}catch(e){}R.conn=null;R.gen++;R.cl.forEach(r=>r.end());delete RT[id]}
+const body=(q,f)=>{let b='';q.on('data',c=>{b+=c;if(b.length>1e6){b='';q.destroy()}});q.on('end',()=>{let j={};try{j=JSON.parse(b)||{}}catch(e){}f(j)})};
+const page=(r,f)=>fs.readFile(path.join(__dirname,f),(e,d)=>{r.writeHead(e?404:200,{'content-type':'text/html; charset=utf-8'});r.end(d)});
+
+function serve(){
+ http.createServer((q,r)=>{
+  const u=new URL(q.url,'http://x'),P=u.pathname.split('/'),no=c=>{r.writeHead(c);r.end()};
+  const ok=w=>{if(!w)return false;const k=String(q.headers['x-key']||u.searchParams.get('key')||''),a=Buffer.from(k),b=Buffer.from(w);return a.length===b.length&&crypto.timingSafeEqual(a,b)};
+  if(P[1]==='admin'&&P[2]==='api'&&q.method==='POST'){
+   if(!ok(ADMIN))return no(403);
+   return body(q,j=>{
+    if(j.a==='add'){const id=rand(6);DB.rooms[id]={name:String(j.x||'').trim().slice(0,40)||id,key:rand(16),S:{p:[],cur:-1,tt:'',tg:''}};dirty=true}
+    if(j.a==='del'&&DB.rooms[j.x]){stop(j.x);delete DB.rooms[j.x];dirty=true}
+    if(j.a==='key'&&DB.rooms[j.x]){DB.rooms[j.x].key=rand(16);dirty=true}
+    r.writeHead(200,{'content-type':'application/json'});
+    r.end(JSON.stringify(Object.entries(DB.rooms).map(([id,o])=>({id,name:o.name,key:o.key,tt:o.S.tt,st:rt(id).st,n:o.S.p.length}))))})}
+  if(P[1]==='admin')return page(r,'admin.html');
+  if(P[1]==='r'){
+   const id=P[2],o=DB.rooms[id];if(!o||!ok(o.key))return no(403);
+   if(P[3]==='events'){
+    const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
+    r.write('data: '+view(id)+'\n\n');R.cl.add(r);q.on('close',()=>R.cl.delete(r));return}
+   if(P[3]==='audio'){
+    const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
+    return(async()=>{try{
+     const j=await(await fetch(`https://api.telegram.org/bot${o.S.tg}/getFile?file_id=${x.fid}`)).json();if(!j.ok)throw 0;
+     const f=await fetch(`https://api.telegram.org/file/bot${o.S.tg}/${j.result.file_path}`);
+     const h={'content-type':x.mime||'audio/mpeg','cache-control':'private, max-age=3600'},L=f.headers.get('content-length');if(L)h['content-length']=L;
+     r.writeHead(200,h);require('stream').Readable.fromWeb(f.body).pipe(r);
+    }catch(e){try{no(502)}catch(e2){}}})()}
+   if(P[3]==='api'&&q.method==='POST')return body(q,j=>{if(Object.hasOwn(act,j.a)&&DB.rooms[id])act[j.a](id,j.x);r.end('ok')});
+   return no(404)}
+  page(r,'index.html')
+ }).listen(PORT,()=>{console.log('Сервер запущено, порт '+PORT);if(!ADMIN)console.log('ADMIN_KEY не задано: адмінка вимкнена');if(!UU)console.log('Upstash не підключено: дані зникнуть після перезапуску')});
+ setInterval(()=>Object.values(RT).forEach(R=>R.cl.forEach(r=>r.write(': ping\n\n'))),25000);
 }
-// Telegram: бот спрашивает название, исполнителя и файл песни, песня попадает в очередь
-let gen=0;const dlg={};
+
+// TikTok: чат ефіру, повідомлення "1".."10" = оцінка
+function startTT(id){
+ const R=rt(id),S=S_(id);clearTimeout(R.tmr);
+ if(R.conn){try{R.conn.disconnect()}catch(e){}R.conn=null}
+ if(!S.tt){R.st='off';return}
+ try{
+  const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
+  const c=R.conn=new C(S.tt);R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
+  const again=()=>{if(R.conn!==c)return;R.st='wait';push(id);R.tmr=setTimeout(()=>startTT(id),15000)};
+  c.on('chat',d=>{const m=String(d.comment||'').trim().match(/^(10|[1-9])$/);if(m)vote(id,d.uniqueId,+m[1])});
+  c.on('disconnected',again);
+  c.connect().then(()=>{if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
+ }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='wait';R.tmr=setTimeout(()=>startTT(id),30000)}
+}
+// Telegram: бот питає назву, виконавця і трек; кожній кімнаті потрібен свій бот
 async function tgSend(tok,chat,text){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text})})}catch(e){}}
-function startTG(){
- const my=++gen,tok=S.tg;if(!tok)return;let off=0;
+function startTG(id){
+ const R=rt(id),my=++R.gen,tok=S_(id).tg;if(!tok)return;let off=0;
  (async function loop(){
-  while(my===gen){
+  while(my===R.gen){
    try{
     const r=await(await fetch(`https://api.telegram.org/bot${tok}/getUpdates?timeout=25&offset=${off}`)).json();
     for(const u of r.result||[]){
      off=u.update_id+1;const m=u.message;if(!m||m.chat.type!=='private')continue;
-     const id=m.chat.id,t=(m.text||'').trim(),d=dlg[id];
-     if(!d||t==='/start'){dlg[id]={step:'title'};await tgSend(tok,id,'Назва треку');continue}
-     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,id,'Виконавець');continue}
-     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,id,'Сам трек (надішліть аудіофайлом)');continue}
+     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid];
+     if(!d||t==='/start'){R.dlg[cid]={step:'title'};await tgSend(tok,cid,'Назва треку');continue}
+     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,cid,'Виконавець');continue}
+     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,cid,'Сам трек (надішліть аудіофайлом)');continue}
      const a=m.audio||(m.document&&/^audio\//.test(m.document.mime_type||'')?m.document:null)||m.voice;
-     if(!a){await tgSend(tok,id,'Потрібен аудіофайл. Надішліть трек ще раз.');continue}
-     addSong(d.artist+' – '+d.title,{fid:a.file_id,mime:a.mime_type});delete dlg[id];
-     await tgSend(tok,id,'Прийнято ✅ Ваш трек у черзі. Щоб надіслати ще один, натисніть /start');
+     if(!a){await tgSend(tok,cid,'Потрібен аудіофайл. Надішліть трек ще раз.');continue}
+     addSong(id,d.artist+' – '+d.title,{fid:a.file_id,mime:a.mime_type});delete R.dlg[cid];
+     await tgSend(tok,cid,'Прийнято ✅ Ваш трек у черзі. Щоб надіслати ще один, натисніть /start');
     }
    }catch(e){await new Promise(r=>setTimeout(r,5000))}
   }
  })();
 }
-startTT();startTG();
+(async()=>{
+ for(;;){try{await load();break}catch(e){console.log('Сховище недоступне, повтор…');await new Promise(r=>setTimeout(r,3000))}}
+ serve();Object.keys(DB.rooms).forEach(id=>{startTT(id);startTG(id)});
+})();
