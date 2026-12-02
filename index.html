@@ -28,7 +28,7 @@ button.p{background:var(--acc);border-color:var(--acc);font-weight:700}
 input{flex:1;font:inherit;color:var(--fg);background:#262626;border:1px solid var(--line);border-radius:12px;padding:12px}
 .pl{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .pi{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:#222;border:1px solid transparent}
-.pi.sel{border-color:var(--acc)}.pi small{color:var(--mut)}
+.pi.sel{border-color:var(--acc)}.pn{flex:1;min-width:0}.pp{border-radius:999px;padding:8px 14px;font-size:16px;background:var(--acc);border-color:var(--acc);margin-left:8px}.pi small{color:var(--mut)}
 .keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
 .keys button{border-radius:12px;padding:14px 0;font-size:18px;font-weight:700;background:#2a2a2a}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -89,8 +89,9 @@ function render(){
   $('nn').textContent=c?c.n:'—';
   $('ns').textContent=c&&c.s.length?avg(c.s).toFixed(1):'–';
   $('pl').innerHTML=S.p.map(function(x,i){
-    return '<div class="pi'+(i===S.cur?' sel':'')+'" data-i="'+i+'"><span>'+esc(x.n)+'</span><small>'+(x.s.length?avg(x.s).toFixed(1)+' · '+x.s.length+' оц.':'нет оценок')+'</small></div>'}).join('');
-  [].forEach.call($('pl').children,function(el){el.onclick=function(){api('sel',+el.dataset.i)}});
+    return '<div class="pi'+(i===S.cur?' sel':'')+'" data-i="'+i+'"><span class="pn">'+esc(x.n)+'<br><small>'+(x.s.length?avg(x.s).toFixed(1)+' · '+x.s.length+' оц.':'нет оценок')+'</small></span>'+(x.a?'<button class="pp" data-i="'+i+'">'+(x.id===pid?'⏹':'▶')+'</button>':'')+'</div>'}).join('');
+  [].forEach.call($('pl').querySelectorAll('.pi'),function(el){el.onclick=function(){api('sel',+el.dataset.i)}});
+  [].forEach.call($('pl').querySelectorAll('.pp'),function(b){b.onclick=function(e){e.stopPropagation();play(+b.dataset.i)}});
 }
 (function(){var h='';for(var i=1;i<=10;i++)h+='<button data-s="'+i+'">'+i+'</button>';$('keys').innerHTML=h;
  [].forEach.call($('keys').children,function(b){b.onclick=function(){api('score',+b.dataset.s)}})})();
@@ -107,8 +108,11 @@ $('ov').onclick=function(){ovOn=!ovOn;$('board').classList.toggle('hide',!ovOn);
 $('ttb').onclick=function(){api('tt',$('tt').value)};
 $('tgb').onclick=function(){api('tg',$('tg').value);$('tg').value=''};
 var T={off:'TikTok не подключён',connecting:'Подключаюсь к TikTok…',live:'✅ Чат TikTok подключён',wait:'⏳ Ждём начала эфира…'};
+var au=null,pid=null;
+function stopAu(){if(au){au.pause();au=null}pid=null}
+function play(i){var x=S.p[i];if(!x||!x.a)return;if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio('/audio/'+x.id);au.onended=function(){stopAu();render()};au.onerror=function(){stopAu();render()};au.play().catch(function(){stopAu();render()});api('sel',i);render()}
 var es=new EventSource('/events');
-es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;render();
+es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
   $('st').textContent=T[d.st]+(d.tg?' · Telegram-бот подключён':'')};
 render();cam();
