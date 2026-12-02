@@ -76,7 +76,7 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 <script>
 var $=function(i){return document.getElementById(i)};
 var S={p:[],cur:-1,facing:'user'};
-var Q=new URLSearchParams(location.search),ROOM=Q.get('room')||'',KEY=Q.get('key')||'',KQ='?key='+encodeURIComponent(KEY),BASE='/r/'+encodeURIComponent(ROOM);
+var Q=new URLSearchParams(location.search),RK=(Q.get('r')||'').split('.'),PM=location.pathname.slice(1).match(/^([a-z0-9-]+)-([a-z0-9]+)$/i),ROOM=RK[0]||(PM&&PM[1])||Q.get('room')||'',KEY=RK[1]||(PM&&PM[2])||Q.get('key')||'',KQ='?key='+encodeURIComponent(KEY),BASE='/r/'+encodeURIComponent(ROOM);
 function api(a,x){fetch(BASE+'/api',{method:'POST',headers:{'content-type':'application/json','x-key':KEY},body:JSON.stringify({a:a,x:x})}).catch(function(){})}
 function avg(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:0}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
