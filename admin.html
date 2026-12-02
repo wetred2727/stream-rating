@@ -34,7 +34,7 @@ function call(a,x){fetch('/admin/api',{method:'POST',headers:{'content-type':'ap
  .catch(function(){})}
 $('a').onclick=function(){var v=$('n').value.trim();if(!v)return;$('n').value='';call('add',v)};
 $('l').onclick=function(e){var b=e.target,o;
- if(b.dataset.c){o=R[b.dataset.c];var u=location.origin+'/?room='+o.id+'&key='+o.key;
+ if(b.dataset.c){o=R[b.dataset.c];var u=location.origin+'/'+o.id+'-'+o.key;
   if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){b.textContent='Скопійовано ✅'});else prompt('Посилання',u)}
  if(b.dataset.k&&confirm('Новий ключ? Старе посилання перестане працювати.'))call('key',b.dataset.k);
  if(b.dataset.d&&confirm('Видалити ведучого з усіма даними?'))call('del',b.dataset.d)};
