@@ -102,8 +102,11 @@ $('open').onclick=function(){$('sheet').classList.add('open')};
 $('close').onclick=function(){$('sheet').classList.remove('open')};
 var ovOn=true;
 $('ov').onclick=function(){ovOn=!ovOn;$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn)};
-$('ttb').onclick=function(){api('tt',$('tt').value)};
-$('tgb').onclick=function(){api('tg',$('tg').value);$('tg').value=''};
+function ld(k){try{return localStorage.getItem('sr_'+k)||''}catch(e){return ''}}
+function sv(k,v){try{if(v)localStorage.setItem('sr_'+k,v);else localStorage.removeItem('sr_'+k)}catch(e){}}
+var sent={tt:0,tg:0};
+$('ttb').onclick=function(){var v=$('tt').value.replace('@','').trim();sv('tt',v);api('tt',v)};
+$('tgb').onclick=function(){var v=$('tg').value.trim();sv('tg',v);api('tg',v);$('tg').value=''};
 var T={off:'TikTok не підключено',connecting:'Підключаюсь до TikTok…',live:'✅ Чат TikTok підключено',wait:'⏳ Чекаємо початку ефіру…'};
 var au=null,pid=null;
 function stopAu(){if(au){au.pause();au=null}pid=null}
@@ -111,6 +114,8 @@ function play(i){var x=S.p[i];if(!x||!x.a)return;if(pid===x.id){stopAu();render(
 var es=new EventSource('/events');
 es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
+  if(d.tt)sent.tt=0;else if(!sent.tt&&ld('tt')){sent.tt=1;api('tt',ld('tt'))}
+  if(d.tg)sent.tg=0;else if(!sent.tg&&ld('tg')){sent.tg=1;api('tg',ld('tg'))}
   $('st').textContent=T[d.st]+(d.tg?' · Telegram-бот підключено':'')};
 render();cam();
 </script>
