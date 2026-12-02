@@ -42,7 +42,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:
 .row.cur .nm{color:var(--cy)}
 
 /* зараз оцінюють (компактно) */
-#now{position:relative;width:100%;border-radius:18px;padding:8px 12px;display:flex;align-items:center;gap:8px}
+#now{position:relative;width:100%;border-radius:18px;padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 #now .info{flex:1;min-width:0}
 #now .t{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #now .t::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:5px;box-shadow:0 0 8px var(--acc);animation:blink 1.4s infinite}
@@ -53,6 +53,14 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:
 #now .nx{background:var(--grad);border-color:transparent}#now .nx:disabled{background:#333;opacity:.4}
 #now .sc{min-width:42px;text-align:right;font-size:30px;font-weight:900;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,45,111,.5));font-variant-numeric:tabular-nums}
 #now .sc.pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+#pr{flex:0 0 100%;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums}
+#pr span{min-width:34px}#pr #pd{text-align:right}
+#ps{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:22px;margin:0;background:transparent;touch-action:none;--p:0%}
+#ps::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--vio),var(--acc) var(--p),rgba(255,255,255,.2) var(--p))}
+#ps::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 8px var(--acc)}
+#ps::-moz-range-track{height:6px;border-radius:99px;background:rgba(255,255,255,.2)}
+#ps::-moz-range-progress{height:6px;border-radius:99px;background:var(--acc)}
+#ps::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
 @keyframes pop{0%{transform:scale(.6);opacity:.2}60%{transform:scale(1.35)}100%{transform:scale(1);opacity:1}}
 @keyframes blink{50%{opacity:.25}}
 
@@ -152,7 +160,7 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 <div id="msg"></div>
 
 <div id="hud">
-<div id="now" class="neo"><div class="info"><div class="t">Зараз оцінюють <span id="nq" class="q"></span></div><div class="nm" id="nn">—</div></div><div class="ctl"><button id="np" class="pp hide">▶</button><button id="nn2" class="pp nx">⏭</button><div class="sc" id="ns">–</div></div></div>
+<div id="now" class="neo"><div class="info"><div class="t">Зараз оцінюють <span id="nq" class="q"></span></div><div class="nm" id="nn">—</div></div><div class="ctl"><button id="np" class="pp hide">▶</button><button id="nn2" class="pp nx">⏭</button><div class="sc" id="ns">–</div></div><div id="pr" class="hide"><span id="pt">0:00</span><input type="range" id="ps" min="0" max="1000" step="1" value="0"><span id="pd">--:--</span></div></div>
 <div id="board" class="neo"><h3>🔥 Рейтинг</h3><div id="list"></div></div>
 </div>
 
@@ -300,8 +308,18 @@ function autoUi(){var b=$('aut');b.textContent=AUTO?'Авто: увімк.':'А�
 function autoNext(){atm=null;if(!AUTO||pid)return;var n=S.p.findIndex(function(p,i){return !p.h&&i!==S.cur});if(n<0)return;if(S.p[n].a)play(n);else api('next')}
 $('aut').onclick=function(){AUTO=!AUTO;try{localStorage.setItem('auto',AUTO?'1':'0')}catch(e){}if(!AUTO&&atm){clearTimeout(atm);atm=null}autoUi();render()};
 autoUi();
-function stopAu(){if(au){au.pause();au=null}pid=null}
-function play(i){var x=S.p[i];if(!x||!x.a)return;if(atm){clearTimeout(atm);atm=null}if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio(BASE+'/audio/'+x.id+KQ);au.onended=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,AUTO_DELAY)}};au.onerror=function(){stopAu();render()};au.play().catch(function(){stopAu();render()});api('sel',i);render()}
+function stopAu(){if(au){au.pause();au=null}pid=null;prog()}
+var seeking=false;
+function fmt(t){t=Math.max(0,Math.floor(t||0));var m=Math.floor(t/60),r=t%60;return m+':'+(r<10?'0':'')+r}
+function prog(){var pr=$('pr'),hid=pr.classList.contains('hide');
+  if(!au){if(!hid){pr.classList.add('hide');fit()}return}
+  if(hid){pr.classList.remove('hide');fit()}
+  var d=au.duration,ok=isFinite(d)&&d>0;
+  $('pd').textContent=ok?fmt(d):'--:--';
+  if(!seeking){$('pt').textContent=fmt(au.currentTime);var v=ok?au.currentTime/d*1000:0;$('ps').value=v;$('ps').style.setProperty('--p',(v/10)+'%')}}
+$('ps').oninput=function(){seeking=true;var d=au&&au.duration;if(d&&isFinite(d))$('pt').textContent=fmt(this.value/1000*d);this.style.setProperty('--p',(this.value/10)+'%')};
+$('ps').onchange=function(){if(au&&isFinite(au.duration)&&au.duration>0)au.currentTime=this.value/1000*au.duration;seeking=false;prog()};
+function play(i){var x=S.p[i];if(!x||!x.a)return;if(atm){clearTimeout(atm);atm=null}if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio(BASE+'/audio/'+x.id+KQ);au.ontimeupdate=prog;au.onloadedmetadata=prog;au.ondurationchange=prog;au.onseeked=prog;au.onended=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,AUTO_DELAY)}};au.onerror=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,2000)}};au.play().catch(function(e){stopAu();render();if(AUTO&&!(e&&e.name==='NotAllowedError')){clearTimeout(atm);atm=setTimeout(autoNext,2000)}});api('sel',i);render()}
 var es=new EventSource(BASE+'/events'+KQ);
 es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
