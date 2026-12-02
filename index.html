@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Стрім-камера</title>
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Рейтинг">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <style>
 :root{color-scheme:dark;--bg:#000;--glass:rgba(12,8,24,.62);--fg:#fff;--mut:#b9b3cc;--acc:#ff2d6f;--vio:#7a3cff;--cy:#18e0ff;--grad:linear-gradient(135deg,#ff2d6f 0%,#7a3cff 55%,#18e0ff 100%);--line:rgba(255,255,255,.18)}
 *{box-sizing:border-box}
@@ -287,6 +294,12 @@ es.addEventListener('chatinit',function(e){CH=JSON.parse(e.data);drawChat()});
 es.addEventListener('chat',function(e){CH.push(JSON.parse(e.data));if(CH.length>30)CH.shift();drawChat()});
 render();vidMode();cam();vis();
 if(!ROOM){var m=$('msg');m.textContent='Немає кімнати. Відкрийте посилання від адміністратора.';m.style.display='flex'}
+
+// PWA: service worker + не гасити екран під час ефіру
+if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})});
+var wl=null;
+function wake(){try{if(navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').then(function(l){wl=l}).catch(function(){})}catch(e){}}
+document.addEventListener('visibilitychange',wake);wake();
 </script>
 </body>
 </html>
