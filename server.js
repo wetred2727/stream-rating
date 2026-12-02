@@ -18,9 +18,10 @@ async function save(){dirty=false;const s=JSON.stringify(DB);try{
 setInterval(()=>{if(dirty)save()},3000);
 process.on('SIGTERM',async()=>{await save();process.exit(0)});
 
-const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:''}),S_=id=>DB.rooms[id].S;
+const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
 const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v)}))})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
+function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)S.cur=S.p.length-1;push(id)}
 function vote(id,u,n){const S=S_(id),c=S.p[S.cur];if(c){c.v[u]=n;push(id)}}
 const act={
@@ -53,7 +54,7 @@ function serve(){
    const id=P[2],o=DB.rooms[id];if(!o||!ok(o.key))return no(403);
    if(P[3]==='events'){
     const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
-    r.write('data: '+view(id)+'\n\n');R.cl.add(r);q.on('close',()=>R.cl.delete(r));return}
+    r.write('data: '+view(id)+'\n\n');r.write('event: chatinit\ndata: '+JSON.stringify(R.chat)+'\n\n');R.cl.add(r);q.on('close',()=>R.cl.delete(r));return}
    if(P[3]==='audio'){
     const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
     return(async()=>{try{
@@ -78,7 +79,7 @@ function startTT(id){
   const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
   const c=R.conn=new C(S.tt,{processInitialData:false,enableExtendedGiftInfo:false,signApiKey:process.env.EULER_KEY||undefined});R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
   const again=()=>{if(R.conn!==c)return;R.st='wait';push(id);R.tmr=setTimeout(()=>startTT(id),15000)};
-  c.on('chat',d=>{const m=String(d.comment||'').trim().match(/^(10|[1-9])$/);if(m)vote(id,d.uniqueId,+m[1])});
+  c.on('chat',d=>{const t=String(d.comment||'').trim(),m=t.match(/^(10|[1-9])$/),u=d.uniqueId||(d.user&&d.user.uniqueId);if(m)vote(id,u,+m[1]);else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
   c.on('disconnected',again);
   c.connect().then(()=>{if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
  }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='wait';R.tmr=setTimeout(()=>startTT(id),30000)}
