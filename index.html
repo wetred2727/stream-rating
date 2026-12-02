@@ -24,11 +24,14 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:
 .neo::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:var(--grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
 
 /* рейтинг */
-#board{top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;width:60%;max-width:290px;border-radius:18px;padding:10px 12px 8px}
+#board{top:calc(env(safe-area-inset-top,0px) + 15vh);right:10px;width:66%;max-width:330px;border-radius:18px;padding:10px 12px 8px}
 #board h3{margin:0 0 6px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.row{display:flex;align-items:center;gap:8px;padding:4px 6px;margin:0 -6px;font-size:15px;border-radius:10px}
+.row{display:flex;align-items:center;gap:8px;padding:4px 6px;margin:0 -6px;font-size:14px;border-radius:10px}
 .row .n{width:22px;text-align:center;color:var(--mut);font-size:14px}
-.row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .nm{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
+.row .nm>span{display:inline-block}
+.row .nm.mq>span{animation:mq var(--d,6s) ease-in-out infinite alternate}
+@keyframes mq{0%,20%{transform:translateX(0)}80%,100%{transform:translateX(var(--x))}}
 .row .av{font-weight:800;font-variant-numeric:tabular-nums}
 .row.top1{background:linear-gradient(90deg,rgba(255,45,111,.28),rgba(122,60,255,.12))}
 .row.top1 .nm{font-weight:800}
@@ -122,13 +125,13 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 .sheet .qh{margin:2px 0 10px}
 
 /* екран правил (коли без камери) */
-#rules{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 235px) 16px 150px;overflow:hidden;background:radial-gradient(circle at 15% 12%,rgba(255,45,111,.38),transparent 55%),radial-gradient(circle at 90% 90%,rgba(24,224,255,.28),transparent 55%),linear-gradient(160deg,#1a0b3a,#07030f)}
-#rules h2{margin:0 0 2px;font-size:30px;line-height:1.1;font-weight:900;color:#fff;text-shadow:0 0 18px rgba(255,45,111,.7)}
-.rs{display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.3);border-radius:20px;padding:14px 16px;font-size:19px;line-height:1.3;font-weight:600;color:#fff}
-.rs .ri{font-size:38px;flex:none}
+#rules{--rt:37vh;position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-start;gap:8px;padding:calc(env(safe-area-inset-top,0px) + var(--rt)) 16px 0;overflow:hidden;background:radial-gradient(circle at 15% 12%,rgba(255,45,111,.38),transparent 55%),radial-gradient(circle at 90% 90%,rgba(24,224,255,.28),transparent 55%),linear-gradient(160deg,#1a0b3a,#07030f)}
+#rules h2{margin:0 0 2px;font-size:24px;line-height:1.1;font-weight:900;color:#fff;text-shadow:0 0 18px rgba(255,45,111,.7)}
+.rs{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.3);border-radius:18px;padding:10px 14px;font-size:16px;line-height:1.3;font-weight:600;color:#fff}
+.rs .ri{font-size:30px;flex:none}
 .rs b{color:#fff;font-weight:900}
 .rs b#rbot{color:var(--cy);word-break:break-all}
-.rs b.big{display:inline-block;margin-top:4px;font-size:26px;color:var(--cy)}
+.rs b.big{display:inline-block;margin-top:2px;font-size:22px;color:var(--cy)}
 
 /* кнопки нижньої панелі */
 #bar{z-index:15}
@@ -212,11 +215,15 @@ function cam(){
 $('np').onclick=function(){play(S.cur)};
 $('flip').onclick=function(){S.facing=S.facing==='user'?'environment':'user';cam()};
 var MEDAL=['🥇','🥈','🥉'],lastSc='';
+function marquee(){[].forEach.call($('list').querySelectorAll('.nm'),function(el){var sp=el.firstChild;if(!sp||!sp.offsetWidth)return;var d=sp.offsetWidth-el.clientWidth;if(d>2){el.style.setProperty('--x',-d+'px');el.style.setProperty('--d',Math.max(4,d/18+2)+'s');el.classList.add('mq')}else{el.classList.remove('mq')}})}
 function render(){
   var order=S.p.map(function(x,i){return{x:x,i:i}}).sort(function(a,b){return avg(b.x.s)-avg(a.x.s)});
-  $('list').innerHTML=order.length?order.slice(0,6).map(function(o,k){
+  var top=order.slice(0,5);
+  if(S.cur>=0&&!top.some(function(o){return o.i===S.cur})){var cu=order.filter(function(o){return o.i===S.cur})[0];if(cu)top[4]=cu}
+  $('list').innerHTML=top.length?top.map(function(o,k){
     var cls='row'+(k===0&&o.x.s.length?' top1':'')+(o.i===S.cur?' cur':'');
-    return '<div class="'+cls+'"><span class="n">'+(k<3?MEDAL[k]:(k+1))+'</span><span class="nm">'+esc(o.x.n)+'</span><span class="av">'+(o.x.s.length?avg(o.x.s).toFixed(1):'–')+'</span></div>'}).join(''):'<div class="row"><span class="nm" style="color:#b9b3cc">Поки порожньо</span></div>';
+    return '<div class="'+cls+'"><span class="n">'+(k<3?MEDAL[k]:(k+1))+'</span><span class="nm"><span>'+esc(o.x.n)+'</span></span><span class="av">'+(o.x.s.length?avg(o.x.s).toFixed(1):'–')+'</span></div>'}).join(''):'<div class="row"><span class="nm" style="color:#b9b3cc">Поки порожньо</span></div>';
+  marquee();
   var c=S.p[S.cur];
   $('nn').textContent=c?c.n:'—';
   var sc=c&&c.s.length?avg(c.s).toFixed(1):'–';
