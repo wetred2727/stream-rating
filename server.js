@@ -97,11 +97,11 @@ function startTT(id){
  try{
   const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
   const c=R.conn=new C(S.tt);R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
-  const again=()=>{if(R.conn!==c)return;R.st='wait';push(id);R.tmr=setTimeout(()=>startTT(id),15000)};
+  const again=()=>{if(R.conn!==c)return;R.conn=null;R.st='off';push(id)};
   c.on('chat',d=>{const t=String(d.comment||'').trim(),m=t.match(/^(10|[1-9])$/),u=d.uniqueId||(d.user&&d.user.uniqueId);if(m)vote(id,u,+m[1]);else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
   c.on('disconnected',again);
   c.connect().then(()=>{if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
- }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='wait';R.tmr=setTimeout(()=>startTT(id),30000)}
+ }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='off';push(id)}
 }
 // Telegram: бот питає назву, виконавця і трек; кожній кімнаті потрібен свій бот
 async function tgSend(tok,chat,text){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text})})}catch(e){}}
@@ -130,5 +130,5 @@ function startTG(id){
 }
 (async()=>{
  for(;;){try{await load();break}catch(e){console.log('Сховище недоступне, повтор…');await new Promise(r=>setTimeout(r,3000))}}
- serve();Object.keys(DB.rooms).forEach(id=>{startTT(id);startTG(id)});
+ serve();Object.keys(DB.rooms).forEach(id=>{startTG(id)});
 })();
