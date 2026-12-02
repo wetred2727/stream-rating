@@ -6,6 +6,8 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const PORT=process.env.PORT||3000,ADMIN=process.env.ADMIN_KEY||'';
 const UU=process.env.UPSTASH_REDIS_REST_URL,UT=process.env.UPSTASH_REDIS_REST_TOKEN;
 const FILE=path.join(process.env.DATA_DIR||__dirname,'state.json');
+const TR={а:'a',б:'b',в:'v',г:'h',ґ:'g',д:'d',е:'e',є:'ie',ж:'zh',з:'z',и:'y',і:'i',ї:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ь:'',ю:'iu',я:'ia',ы:'y',э:'e',ё:'e',ъ:''};
+const slug=n=>[...String(n).toLowerCase()].map(c=>TR[c]!==undefined?TR[c]:c).join('').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,20);
 const rand=n=>crypto.randomBytes(n).toString('hex').slice(0,n);
 let DB={rooms:{}},dirty=false;
 async function load(){
@@ -44,9 +46,9 @@ function serve(){
   if(P[1]==='admin'&&P[2]==='api'&&q.method==='POST'){
    if(!ok(ADMIN))return no(403);
    return body(q,j=>{
-    if(j.a==='add'){const id=rand(6);DB.rooms[id]={name:String(j.x||'').trim().slice(0,40)||id,key:rand(16),S:{p:[],cur:-1,tt:'',tg:''}};dirty=true}
+    if(j.a==='add'){const nm=String(j.x||'').trim().slice(0,40),b=slug(nm)||rand(6);let id=b;while(DB.rooms[id])id=b+'-'+rand(2);DB.rooms[id]={name:nm||id,key:rand(6),S:{p:[],cur:-1,tt:'',tg:''}};dirty=true}
     if(j.a==='del'&&DB.rooms[j.x]){stop(j.x);delete DB.rooms[j.x];dirty=true}
-    if(j.a==='key'&&DB.rooms[j.x]){DB.rooms[j.x].key=rand(16);dirty=true}
+    if(j.a==='key'&&DB.rooms[j.x]){DB.rooms[j.x].key=rand(6);dirty=true}
     r.writeHead(200,{'content-type':'application/json'});
     r.end(JSON.stringify(Object.entries(DB.rooms).map(([id,o])=>({id,name:o.name,key:o.key,tt:o.S.tt,st:rt(id).st,n:o.S.p.length}))))})}
   if(P[1]==='admin')return page(r,'admin.html');
