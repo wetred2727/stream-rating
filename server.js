@@ -18,8 +18,8 @@ async function save(){dirty=false;const s=JSON.stringify(DB);try{
 setInterval(()=>{if(dirty)save()},3000);
 process.on('SIGTERM',async()=>{await save();process.exit(0)});
 
-const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{}}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v)}))})};
+const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:''}),S_=id=>DB.rooms[id].S;
+const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v)}))})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)S.cur=S.p.length-1;push(id)}
 function vote(id,u,n){const S=S_(id),c=S.p[S.cur];if(c){c.v[u]=n;push(id)}}
@@ -86,8 +86,10 @@ function startTT(id){
 // Telegram: бот питає назву, виконавця і трек; кожній кімнаті потрібен свій бот
 async function tgSend(tok,chat,text){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text})})}catch(e){}}
 function startTG(id){
- const R=rt(id),my=++R.gen,tok=S_(id).tg;if(!tok)return;let off=0;
+ const R=rt(id),my=++R.gen,tok=S_(id).tg;R.tgs=tok?'wait':'off';R.tgu='';if(!tok){push(id);return}let off=0;
  (async function loop(){
+  try{const j=await(await fetch(`https://api.telegram.org/bot${tok}/getMe`)).json();if(my!==R.gen)return;
+   if(!j.ok){R.tgs='bad';push(id);return}R.tgs='ok';R.tgu=j.result.username||'';push(id)}catch(e){}
   while(my===R.gen){
    try{
     const r=await(await fetch(`https://api.telegram.org/bot${tok}/getUpdates?timeout=25&offset=${off}`)).json();
