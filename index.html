@@ -165,7 +165,6 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
   <button id="openq" title="Черга">📋</button>
   <button id="ov" title="Оверлей">👁</button>
   <button id="chb" class="p" title="Чат">💬</button>
-  <button id="fsb" class="p" title="На весь екран">⛶</button>
 </div>
 
 <div id="dim"></div>
@@ -290,7 +289,6 @@ $('mode').onclick=function(){camOn=!camOn;try{localStorage.setItem('cam',camOn?'
 function vis(){$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn);$('chat').classList.toggle('hide',!(ovOn&&chOn));$('chb').classList.toggle('p',chOn);fit()}
 function drawChat(){$('chat').innerHTML=CH.slice(-6).map(function(m,i,a){return '<div class="cm"'+(i<a.length-1?' style="animation:none"':'')+'><b>'+esc(m.u)+'</b>'+esc(m.t)+'</div>'}).join('')}
 $('ov').onclick=function(){ovOn=!ovOn;vis()};
-$('fsb').onclick=function(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(function(){})}catch(e){}};
 $('chb').onclick=function(){chOn=!chOn;try{localStorage.setItem('chat',chOn?'1':'0')}catch(e){}vis()};
 $('ttb').onclick=function(){api('tt',$('tt').value)};
 $('tgb').onclick=function(){api('tg',$('tg').value);$('tg').value=''};
