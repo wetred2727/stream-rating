@@ -20,6 +20,11 @@ async function save(){dirty=false;const s=JSON.stringify(DB);try{
 setInterval(()=>{if(dirty)save()},3000);
 process.on('SIGTERM',async()=>{await save();process.exit(0)});
 
+const AC=new Map();
+async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);AC.set(fid,b);return b}
+ const j=await(await fetch(`https://api.telegram.org/bot${tok}/getFile?file_id=${fid}`)).json();if(!j.ok)throw 0;
+ const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
+ const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>6)AC.delete(AC.keys().next().value);return b}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
 const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v),h:x.h||0}))})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
@@ -77,10 +82,11 @@ function serve(){
    if(P[3]==='audio'){
     const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
     return(async()=>{try{
-     const j=await(await fetch(`https://api.telegram.org/bot${o.S.tg}/getFile?file_id=${x.fid}`)).json();if(!j.ok)throw 0;
-     const f=await fetch(`https://api.telegram.org/file/bot${o.S.tg}/${j.result.file_path}`);
-     const h={'content-type':x.mime||'audio/mpeg','cache-control':'private, max-age=3600'},L=f.headers.get('content-length');if(L)h['content-length']=L;
-     r.writeHead(200,h);require('stream').Readable.fromWeb(f.body).pipe(r);
+     const b=await abuf(o.S.tg,x.fid),T=b.length,m=/^bytes=(\d*)-(\d*)$/.exec(q.headers.range||''),h={'content-type':x.mime||'audio/mpeg','cache-control':'private, max-age=3600','accept-ranges':'bytes'};
+     if(m&&(m[1]||m[2])){let a,e;if(m[1]===''){a=Math.max(0,T-+m[2]);e=T-1}else{a=+m[1];e=m[2]===''?T-1:Math.min(+m[2],T-1)}
+      if(a>=T||a>e){r.writeHead(416,{'content-range':'bytes */'+T});return r.end()}
+      h['content-range']=`bytes ${a}-${e}/${T}`;h['content-length']=e-a+1;r.writeHead(206,h);return r.end(b.subarray(a,e+1))}
+     h['content-length']=T;r.writeHead(200,h);r.end(b);
     }catch(e){try{no(502)}catch(e2){}}})()}
    if(P[3]==='api'&&q.method==='POST')return body(q,j=>{if(Object.hasOwn(act,j.a)&&DB.rooms[id])act[j.a](id,j.x);r.end('ok')});
    return no(404)}
