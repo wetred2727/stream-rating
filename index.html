@@ -320,12 +320,53 @@ function prog(){var pr=$('pr'),hid=pr.classList.contains('hide');
 $('ps').oninput=function(){seeking=true;var d=au&&au.duration;if(d&&isFinite(d))$('pt').textContent=fmt(this.value/1000*d);this.style.setProperty('--p',(this.value/10)+'%')};
 $('ps').onchange=function(){if(au&&isFinite(au.duration)&&au.duration>0)au.currentTime=this.value/1000*au.duration;seeking=false;prog()};
 function play(i){var x=S.p[i];if(!x||!x.a)return;if(atm){clearTimeout(atm);atm=null}if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio(BASE+'/audio/'+x.id+KQ);au.ontimeupdate=prog;au.onloadedmetadata=prog;au.ondurationchange=prog;au.onseeked=prog;au.onended=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,AUTO_DELAY)}};au.onerror=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,2000)}};au.play().catch(function(e){stopAu();render();if(AUTO&&!(e&&e.name==='NotAllowedError')){clearTimeout(atm);atm=setTimeout(autoNext,2000)}});api('sel',i);render()}
+var tenLive=0,TCOL=['#ff2d6f','#7a3cff','#18e0ff','#ffd23c','#ffffff'];
+function tenBurst(k){
+  var ns=$('ns'),nw=$('now');if(!ns||!nw||!ns.animate)return;
+  ns.animate([{transform:'scale(1)'},{transform:'scale(1.55)'},{transform:'scale(1)'}],{duration:550,easing:'cubic-bezier(.2,1.6,.4,1)'});
+  nw.animate([{outline:'2px solid #ff2d6f',outlineOffset:'0px'},{outline:'2px solid rgba(255,45,111,0)',outlineOffset:'10px'}],{duration:700,easing:'ease-out'});
+  if(tenLive>100)return;
+  var b=ns.getBoundingClientRect(),x0=b.left+b.width/2,y0=b.top+b.height/2,n=16+Math.min(k,3)*8;
+  for(var i=0;i<n;i++){
+    var e=document.createElement('span'),dx=(Math.random()-0.5)*280,dy=40+Math.random()*130,r=Math.round(Math.random()*480-240);
+    e.style.cssText='position:fixed;z-index:99999;pointer-events:none;left:'+Math.round(x0)+'px;top:'+Math.round(y0)+'px;width:7px;height:11px;border-radius:2px;background:'+TCOL[i%TCOL.length];
+    document.body.appendChild(e);tenLive++;
+    var a=e.animate([{transform:'translate(0,0) rotate(0deg)',opacity:1},{transform:'translate('+Math.round(dx*.7)+'px,'+Math.round(-dy*.6)+'px) rotate('+Math.round(r*.6)+'deg)',opacity:1,offset:.35},{transform:'translate('+Math.round(dx)+'px,'+Math.round(dy*1.4)+'px) rotate('+r+'deg)',opacity:0}],{duration:1000+Math.random()*500,easing:'ease-out',fill:'forwards'});
+    a.onfinish=(function(el){return function(){el.remove();tenLive--}})(e)}}
+var tenCombo=0,tenCt=null,EMO=['🔥','⭐','💜','🎉','✨','💥'];
+function tenShow(nm,av){
+  if(typeof ovOn!=='undefined'&&!ovOn)return;
+  tenCombo++;clearTimeout(tenCt);tenCt=setTimeout(function(){tenCombo=0},4500);
+  tenBurst(Math.min(tenCombo,3));
+  var f=document.createElement('div');
+  f.style.cssText='position:fixed;inset:0;z-index:99990;pointer-events:none;box-shadow:inset 0 0 90px 12px rgba(255,45,111,.75)';
+  document.body.appendChild(f);
+  f.animate([{opacity:0},{opacity:1,offset:.2},{opacity:0}],{duration:800,easing:'ease-out'}).onfinish=function(){f.remove()};
+  var old=document.getElementById('tenb');if(old)old.remove();
+  var b=document.createElement('div');b.id='tenb';
+  b.style.cssText='position:fixed;left:50%;top:40%;z-index:99998;pointer-events:none;display:flex;align-items:center;gap:10px;padding:8px 24px 8px 8px;border-radius:999px;background:linear-gradient(135deg,#ff2d6f,#7a3cff 55%,#18e0ff);color:#fff;font:900 24px/1.1 system-ui,sans-serif;max-width:92vw;box-shadow:0 0 36px rgba(255,45,111,.8)';
+  var nmS=String(nm||'Хтось').slice(0,20),ph=document.createElement('span');
+  ph.style.cssText='flex:none;width:46px;height:46px;border-radius:50%;border:2px solid #fff;background:#3a1a6e;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:22px';
+  ph.textContent=nmS.charAt(0).toUpperCase();b.appendChild(ph);
+  if(av&&/^https:\/\//.test(av)){var im=new Image();im.referrerPolicy='no-referrer';im.style.cssText='width:100%;height:100%;object-fit:cover';im.onload=function(){ph.textContent='';ph.appendChild(im)};im.src=av}
+  var tx=document.createElement('span');tx.style.cssText='min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  tx.textContent=nmS+' · 10'+(tenCombo>=2?'  ×'+tenCombo:'');b.appendChild(tx);
+  document.body.appendChild(b);
+  b.animate([{transform:'translate(-50%,60px) scale(.3)',opacity:0},{transform:'translate(-50%,0) scale(1.18)',opacity:1,offset:.2},{transform:'translate(-50%,0) scale(1)',opacity:1,offset:.75},{transform:'translate(-50%,-40px) scale(.9)',opacity:0}],{duration:2300,easing:'ease-out'}).onfinish=function(){b.remove()};
+  var n=Math.min(10+tenCombo*4,28),W=window.innerWidth;
+  for(var i=0;i<n;i++){
+    var e=document.createElement('span'),x=Math.round(Math.random()*(W-30)),dr=Math.round(Math.random()*120-60),r=Math.round(Math.random()*540-270),sz=22+Math.round(Math.random()*18);
+    e.textContent=EMO[i%EMO.length];
+    e.style.cssText='position:fixed;z-index:99997;pointer-events:none;left:'+x+'px;top:-40px;font-size:'+sz+'px';
+    document.body.appendChild(e);
+    e.animate([{transform:'translate(0,0) rotate(0deg)',opacity:1},{transform:'translate('+dr+'px,'+Math.round(window.innerHeight*0.55)+'px) rotate('+r+'deg)',opacity:1,offset:.7},{transform:'translate('+Math.round(dr*1.2)+'px,'+Math.round(window.innerHeight*0.8)+'px) rotate('+Math.round(r*1.3)+'deg)',opacity:0}],{duration:1500+Math.random()*1300,delay:Math.random()*500,easing:'cubic-bezier(.3,.1,.6,1)',fill:'both'}).onfinish=(function(el){return function(){el.remove()}})(e)}}
 var es=new EventSource(BASE+'/events'+KQ);
 es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
   $('sttt').textContent=T[d.st]||'';
   $('rbot').textContent=d.tgs==='ok'&&d.tgu?'@'+d.tgu:'бот не підключено';
   var g=$('sttg');if(d.tgs==='ok'){var l='https://t.me/'+d.tgu;g.innerHTML='🟢 Бот @'+esc(d.tgu)+' підключено. Дайте учасникам посилання: '+esc(l)+' <button id="cp">Копіювати</button>';$('cp').onclick=function(){var b=this;if(navigator.clipboard)navigator.clipboard.writeText(l).then(function(){b.textContent='Скопійовано ✅'});else prompt('Посилання',l)}}else g.textContent=G[d.tgs]||G.off};
+es.addEventListener('ten',function(e){try{var j=JSON.parse(e.data);tenShow(j.u,j.a)}catch(x){}});
 es.addEventListener('chatinit',function(e){CH=JSON.parse(e.data);drawChat()});
 es.addEventListener('chat',function(e){CH.push(JSON.parse(e.data));if(CH.length>30)CH.shift();drawChat()});
 render();vidMode();cam();vis();
