@@ -11,9 +11,9 @@ try{S=JSON.parse(fs.readFileSync(F))}catch(e){}
 if(!S.tt)S.tt=(process.env.TIKTOK_USER||'').replace('@','').trim();
 if(!S.tg)S.tg=process.env.TG_TOKEN||'';
 const clients=new Set();
-const view=()=>JSON.stringify({tt:S.tt,st,tg:!!S.tg,cur:S.cur,p:S.p.map(x=>({n:x.n,s:Object.values(x.v).concat(x.m)}))});
+const view=()=>JSON.stringify({tt:S.tt,st,tg:!!S.tg,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v).concat(x.m)}))});
 function push(){try{fs.writeFileSync(F,JSON.stringify(S))}catch(e){}const d='data: '+view()+'\n\n';clients.forEach(r=>r.write(d))}
-function addSong(n){S.p.push({n:String(n).slice(0,40),v:{},m:[]});S.cur=S.p.length-1;push()}
+function addSong(n,x){const o={id:Math.random().toString(36).slice(2,10),n:String(n).slice(0,80),v:{},m:[]};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)S.cur=S.p.length-1;push()}
 function vote(u,n){const c=S.p[S.cur];if(c){c.v[u]=n;push()}}
 const act={
  add:x=>addSong(x),
@@ -29,6 +29,15 @@ http.createServer((q,r)=>{
  if(q.url.startsWith('/events')){
   r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
   r.write('data: '+view()+'\n\n');clients.add(r);q.on('close',()=>clients.delete(r));return}
+ if(q.url.startsWith('/audio/')){
+  const id=q.url.slice(7).split('?')[0],x=S.p.find(p=>p.id===id);
+  if(!x||!x.fid||!S.tg){r.writeHead(404);return r.end()}
+  (async()=>{try{
+   const j=await(await fetch(`https://api.telegram.org/bot${S.tg}/getFile?file_id=${x.fid}`)).json();if(!j.ok)throw 0;
+   const f=await fetch(`https://api.telegram.org/file/bot${S.tg}/${j.result.file_path}`);
+   const h={'content-type':x.mime||'audio/mpeg','cache-control':'private, max-age=3600'};const L=f.headers.get('content-length');if(L)h['content-length']=L;
+   r.writeHead(200,h);require('stream').Readable.fromWeb(f.body).pipe(r);
+  }catch(e){try{r.writeHead(502);r.end()}catch(e2){}}})();return}
  if(q.method==='POST'&&q.url==='/api'){
   if(KEY&&q.headers['x-key']!==KEY){r.writeHead(403);return r.end()}
   let b='';q.on('data',c=>b+=c);
@@ -52,8 +61,9 @@ function startTT(){
   c.connect().then(()=>{if(conn===c){st='live';push();console.log('TikTok: подключено')}}).catch(e=>{console.log('TikTok ошибка:',e&&e.message||e);again()});
  }catch(e){console.log('TikTok сбой:',e&&e.message||e);st='wait';tmr=setTimeout(startTT,30000)}
 }
-// Telegram: аудио или текст боту = новый исполнитель/песня
-let gen=0;
+// Telegram: бот спрашивает название, исполнителя и файл песни, песня попадает в очередь
+let gen=0;const dlg={};
+async function tgSend(tok,chat,text){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text})})}catch(e){}}
 function startTG(){
  const my=++gen,tok=S.tg;if(!tok)return;let off=0;
  (async function loop(){
@@ -61,11 +71,15 @@ function startTG(){
    try{
     const r=await(await fetch(`https://api.telegram.org/bot${tok}/getUpdates?timeout=25&offset=${off}`)).json();
     for(const u of r.result||[]){
-     off=u.update_id+1;const m=u.message||u.channel_post;if(!m)continue;
-     if(process.env.TG_CHAT&&String(m.chat.id)!==process.env.TG_CHAT)continue;
-     const a=m.audio;
-     const n=a?([a.performer,a.title].filter(Boolean).join(' – ')||a.file_name):(m.text&&m.text[0]!=='/'?m.text:null);
-     if(n)addSong(n);
+     off=u.update_id+1;const m=u.message;if(!m||m.chat.type!=='private')continue;
+     const id=m.chat.id,t=(m.text||'').trim(),d=dlg[id];
+     if(!d||t==='/start'){dlg[id]={step:'title'};await tgSend(tok,id,'Введите название песни');continue}
+     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,id,'Введите исполнителя');continue}
+     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,id,'Теперь отправьте саму песню (аудиофайлом)');continue}
+     const a=m.audio||(m.document&&/^audio\//.test(m.document.mime_type||'')?m.document:null)||m.voice;
+     if(!a){await tgSend(tok,id,'Нужен аудиофайл. Отправьте песню ещё раз.');continue}
+     addSong(d.artist+' – '+d.title,{fid:a.file_id,mime:a.mime_type});delete dlg[id];
+     await tgSend(tok,id,'Принято ✅ Ваша песня в очереди. Чтобы отправить ещё одну, нажмите /start');
     }
    }catch(e){await new Promise(r=>setTimeout(r,5000))}
   }
