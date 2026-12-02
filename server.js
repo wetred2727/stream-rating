@@ -58,7 +58,7 @@ function serve(){
    const s=u.searchParams.get('s')||'/',sp=/^\/[a-z0-9-]*$/i.test(s)?s:'/',adm=sp==='/admin';
    r.writeHead(200,{'content-type':'application/manifest+json; charset=utf-8','cache-control':'no-cache'});
    return r.end(JSON.stringify({id:sp,name:adm?'Адмінка':'Стрім-камера',short_name:adm?'Адмінка':'Рейтинг',description:'Оцінка пісень у прямому ефірі',lang:'uk',
-    start_url:sp,scope:'/',display:'standalone',orientation:adm?'any':'portrait',background_color:'#000000',theme_color:'#000000',
+    start_url:sp,scope:'/',display:adm?'standalone':'fullscreen',display_override:adm?['standalone']:['fullscreen','standalone'],orientation:adm?'any':'portrait',background_color:'#000000',theme_color:'#000000',
     icons:[{src:'/icons/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icons/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},{src:'/icons/icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]}))}
   if(P[1]==='admin'&&P[2]==='api'&&q.method==='POST'){
    if(!ok(ADMIN))return no(403);
