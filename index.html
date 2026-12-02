@@ -34,6 +34,9 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:
 #now .t{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 #now .t::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;box-shadow:0 0 8px var(--acc);animation:blink 1.4s infinite}
 #now .nm{font-size:20px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
+#now .q{margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;letter-spacing:.04em;font-size:11px}
+#now .nm{max-width:38vw}
+#now .pp{margin-left:0;min-width:44px}#now .nx{background:var(--grad);border-color:transparent}#now .nx:disabled{background:#333;opacity:.4}
 #now .sc{font-size:38px;font-weight:900;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,45,111,.5));font-variant-numeric:tabular-nums}
 #now .sc.pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{0%{transform:scale(.6);opacity:.2}60%{transform:scale(1.35)}100%{transform:scale(1);opacity:1}}
@@ -41,7 +44,6 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:
 
 /* нижня панель */
 #bar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;justify-content:center;gap:8px}
-#bar button{padding:12px 14px}
 
 /* чат */
 #chat{position:fixed;left:10px;width:72%;max-width:340px;bottom:calc(env(safe-area-inset-bottom,0px) + 168px);display:flex;flex-direction:column;justify-content:flex-end;gap:5px;max-height:34%;overflow:hidden;pointer-events:none}
@@ -53,8 +55,7 @@ button{font:inherit;color:var(--fg);background:var(--glass);border:1px solid var
 button.p{background:var(--grad);border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(122,60,255,.45)}
 
 /* панель керування */
-#sheet{position:fixed;left:0;right:0;bottom:0;max-height:80%;overflow:auto;background:#161616;border-radius:20px 20px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateY(100%);transition:transform .25s}
-#sheet.open{transform:none}
+
 .add{display:flex;gap:8px;margin-bottom:12px}
 input{flex:1;font:inherit;color:var(--fg);background:#262626;border:1px solid var(--line);border-radius:12px;padding:12px}
 .pl{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
@@ -68,7 +69,53 @@ button:disabled{opacity:.4}
 .sec{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:6px 0 0}
 .pi.done{background:#1a1a1a;color:var(--mut)}.pi.done .pn{opacity:.7}.rt{border-radius:999px;padding:6px 10px;font-size:13px;margin-left:8px}
 h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
+
 .stl{font-size:14px;margin:-2px 0 4px;color:var(--mut);line-height:1.4}.stl button{padding:6px 10px;font-size:13px;margin-left:6px;border-radius:10px}
+
+/* два окремі вікна: налаштування (по центру) та черга (знизу) */
+#dim{position:fixed;inset:0;z-index:19;background:rgba(5,2,14,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .25s}
+#dim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;z-index:20;display:flex;flex-direction:column;opacity:0;visibility:hidden;pointer-events:none;
+  background:linear-gradient(180deg,rgba(34,20,64,.98),rgba(13,9,26,.99));
+  transition:opacity .22s ease,transform .3s cubic-bezier(.2,.9,.3,1),visibility 0s linear .3s}
+.sheet.open{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .22s ease,transform .3s cubic-bezier(.2,.9,.3,1),visibility 0s}
+.sheet.nt{transition:none!important}
+.sheet::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:var(--grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
+
+/* ⚙ Налаштування: центральне вікно */
+#sheetS{left:14px;right:14px;top:50%;margin:0 auto;max-width:460px;max-height:78%;border-radius:26px;transform:translateY(-46%) scale(.94);box-shadow:0 0 60px rgba(122,60,255,.5),0 20px 60px rgba(0,0,0,.6)}
+#sheetS.open{transform:translateY(-50%) scale(1)}
+
+/* 📋 Черга: нижня панель */
+#sheetQ{left:0;right:0;bottom:0;max-height:86%;border-radius:28px 28px 0 0;transform:translateY(105%);box-shadow:0 -10px 60px rgba(255,45,111,.35)}
+#sheetQ::before{border-bottom:0;background:linear-gradient(135deg,#ff2d6f,#7a3cff)}
+#sheetQ .sh::before{content:"";position:absolute;top:8px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:4px;background:rgba(255,255,255,.25)}
+
+.sh{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:20px 16px 12px}
+#sheetS .sh{padding-top:16px}
+.st{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800}
+.st .ic{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--grad);box-shadow:0 0 14px rgba(122,60,255,.5)}
+.qb{min-width:28px;text-align:center;padding:2px 10px;border-radius:999px;background:var(--grad);font-size:15px;font-weight:800}
+.sh .cl{width:38px;height:38px;padding:0;border-radius:50%;font-size:15px;flex:none;background:rgba(255,255,255,.08)}
+.sb{overflow:auto;padding:4px 16px calc(env(safe-area-inset-bottom,0px) + 18px);-webkit-overflow-scrolling:touch}
+.card{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:18px;padding:14px 14px 12px;margin-bottom:12px}
+.card:last-child{margin-bottom:0}
+.card h4{margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.card .add{margin-bottom:8px}
+.sheet input{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.14);min-width:0}
+.sheet input:focus{outline:none;border-color:var(--vio);box-shadow:0 0 0 3px rgba(122,60,255,.3)}
+.sheet .add button{border-radius:12px;white-space:nowrap}
+.sheet .pi{background:rgba(255,255,255,.06);border-radius:16px;padding:11px 12px}
+.sheet .pi.sel{border-color:rgba(255,45,111,.85);box-shadow:0 0 16px rgba(255,45,111,.3)}
+.sheet .pi.done{background:rgba(255,255,255,.03)}
+.sheet .sec{margin:12px 0 2px}
+.sheet .qh{margin:2px 0 10px}
+
+/* кнопки нижньої панелі */
+#bar{z-index:15}
+#bar button{width:50px;height:50px;padding:0;font-size:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s}
+#bar button:active{transform:scale(.92)}
+#bar button.act{background:var(--grad);border-color:transparent;box-shadow:0 0 18px rgba(122,60,255,.7)}
 </style>
 </head>
 <body>
@@ -76,33 +123,47 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 <div id="msg"></div>
 
 <div id="board" class="neo"><h3>🔥 Рейтинг</h3><div id="list"></div></div>
-<div id="now" class="neo"><div style="min-width:0"><div class="t">Зараз оцінюють</div><div class="nm" id="nn">—</div></div><div style="display:flex;align-items:center;gap:12px"><button id="np" class="pp hide">▶</button><div class="sc" id="ns">–</div></div></div>
+<div id="now" class="neo"><div style="min-width:0"><div class="t">Зараз оцінюють <span id="nq" class="q"></span></div><div class="nm" id="nn">—</div></div><div style="display:flex;align-items:center;gap:12px"><button id="np" class="pp hide">▶</button><button id="nn2" class="pp nx">⏭</button><div class="sc" id="ns">–</div></div></div>
 
 <div id="chat"></div>
 
 <div id="bar">
   <button id="flip" title="Камера">🔄</button>
-  <button id="open" class="p">⚙ Керування</button>
+  <button id="open" title="Налаштування">⚙</button>
+  <button id="openq" title="Черга">📋</button>
   <button id="ov" title="Оверлей">👁</button>
   <button id="chb" class="p" title="Чат">💬</button>
 </div>
 
-<div id="sheet">
-  <h4>TikTok</h4>
-  <div class="add"><input id="tt" placeholder="Нік TikTok (без @)"><button class="p" id="ttb">Підключити</button></div>
-  <div class="stl" id="sttt"></div>
-  <h4>Telegram-бот <small>щоб учасники самі надсилали треки</small></h4>
-  <div class="add"><input id="tg" placeholder="Токен від @BotFather"><button id="tgb">Зберегти</button></div>
-  <div class="stl" id="sttg"></div>
-  <h4>Виконавці</h4>
-  <div class="add"><input id="inp" placeholder="Виконавець / трек" maxlength="40"><button class="p" id="addb">Додати</button></div>
-  <div class="qh"><span id="cnt"></span><button class="p" id="nxt">Наступний ▶</button></div>
-  <div class="pl" id="pl"></div>
-  <div class="acts">
-    <button id="undo">↩ Скасувати оцінку</button>
-    <button id="del">🗑 Видалити виконавця</button>
-    <button id="reset">Скинути все</button>
-    <button id="close" class="p">Готово</button>
+<div id="dim"></div>
+
+<div id="sheetS" class="sheet">
+  <div class="sh"><div class="st"><span class="ic">⚙</span>Налаштування</div><button class="cl x" aria-label="Закрити">✕</button></div>
+  <div class="sb">
+    <div class="card">
+      <h4>TikTok</h4>
+      <div class="add"><input id="tt" placeholder="Нік TikTok (без @)"><button class="p" id="ttb">Підключити</button></div>
+      <div class="stl" id="sttt"></div>
+    </div>
+    <div class="card">
+      <h4>Telegram-бот <small>щоб учасники самі надсилали треки</small></h4>
+      <div class="add"><input id="tg" placeholder="Токен від @BotFather"><button id="tgb">Зберегти</button></div>
+      <div class="stl" id="sttg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="sheetQ" class="sheet">
+  <div class="sh"><div class="st"><span class="ic">📋</span>Черга <span class="qb" id="qc">0</span></div><button class="cl x" aria-label="Закрити">✕</button></div>
+  <div class="sb">
+    <div class="add"><input id="inp" placeholder="Виконавець / трек" maxlength="40"><button class="p" id="addb">Додати</button></div>
+    <div class="qh"><span id="cnt"></span><button class="p" id="nxt">Наступний ▶</button></div>
+    <div class="pl" id="pl"></div>
+    <div class="acts">
+      <button id="undo">↩ Скасувати оцінку</button>
+      <button id="del">🗑 Видалити виконавця</button>
+      <button id="reset">Скинути все</button>
+    </div>
   </div>
 </div>
 
@@ -140,7 +201,10 @@ function render(){
   var q=[],dn=[];S.p.forEach(function(x,i){(x.h?dn:q).push({x:x,i:i})});
   dn.sort(function(a,b){return b.x.h-a.x.h});
   $('cnt').textContent='У черзі: '+q.length+' · Прослухано: '+dn.length;
-  $('nxt').disabled=!(q.some(function(o){return o.i!==S.cur})||(c&&!c.h));
+  $('qc').textContent=q.length;
+  var more=q.filter(function(o){return o.i!==S.cur}).length,canNext=more>0||!!(c&&!c.h);
+  $('nxt').disabled=!canNext;$('nn2').disabled=!canNext;
+  $('nq').textContent=more?'· далі: '+more:'· черга порожня';
   function item(o){var x=o.x,i=o.i,d=!!x.h,sc=x.s.length?avg(x.s).toFixed(1):'';
     var sub=d?(x.s.length?'Підсумок '+sc+' · '+x.s.length+' оц.':'без оцінок'):(x.s.length?sc+' · '+x.s.length+' оц.':'немає оцінок');
     return '<div class="pi'+(i===S.cur?' sel':'')+(d?' done':'')+'" data-i="'+i+'"><span class="pn">'+(d?'✅ ':'')+esc(x.n)+'<br><small>'+sub+(x.a?'':' · без аудіо')+'</small></span>'+(x.a?'<button class="pp" data-i="'+i+'">'+(x.id===pid?'⏹':'▶')+'</button>':'')+(d?'<button class="rt" data-id="'+x.id+'" title="Повернути в чергу">↩ У чергу</button>':'')+'</div>'}
@@ -153,11 +217,27 @@ function add(){var v=$('inp').value.trim();if(!v)return;api('add',v);$('inp').va
 $('addb').onclick=add;
 $('inp').onkeydown=function(e){if(e.key==='Enter')add()};
 $('nxt').onclick=function(){api('next')};
+$('nn2').onclick=function(){stopAu();api('next')};
 $('undo').onclick=function(){api('undo')};
 $('del').onclick=function(){api('del')};
 $('reset').onclick=function(){if(confirm('Видалити всіх виконавців і оцінки?'))api('reset')};
-$('open').onclick=function(){$('sheet').classList.add('open')};
-$('close').onclick=function(){$('sheet').classList.remove('open')};
+var curSh=null;
+function openSh(id){
+  if(id===curSh)id=null;
+  ['sheetS','sheetQ'].forEach(function(n){
+    var el=$(n),on=n===id;
+    if(!on&&id&&el.classList.contains('open')){el.classList.add('nt');el.classList.remove('open');void el.offsetWidth;el.classList.remove('nt')}
+    else el.classList.toggle('open',on);
+  });
+  $('dim').classList.toggle('on',!!id);
+  $('open').classList.toggle('act',id==='sheetS');
+  $('openq').classList.toggle('act',id==='sheetQ');
+  curSh=id;
+}
+$('open').onclick=function(){openSh('sheetS')};
+$('openq').onclick=function(){openSh('sheetQ')};
+$('dim').onclick=function(){openSh(null)};
+[].forEach.call(document.querySelectorAll('.cl'),function(b){b.onclick=function(){openSh(null)}});
 var ovOn=true,chOn=true,CH=[];
 try{chOn=localStorage.getItem('chat')!=='0'}catch(e){}
 function vis(){$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn);$('chat').classList.toggle('hide',!(ovOn&&chOn));$('chb').classList.toggle('p',chOn)}
