@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="uk">
 <head>
@@ -159,7 +160,6 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 <div id="sheetQ" class="sheet">
   <div class="sh"><div class="st"><span class="ic">📋</span>Черга <span class="qb" id="qc">0</span></div><button class="cl x" aria-label="Закрити">✕</button></div>
   <div class="sb">
-    <div class="add"><input id="inp" placeholder="Виконавець / трек" maxlength="40"><button class="p" id="addb">Додати</button></div>
     <div class="qh"><span id="cnt"></span><button class="p" id="nxt">Наступний ▶</button></div>
     <div class="pl" id="pl"></div>
     <div class="acts">
@@ -216,9 +216,6 @@ function render(){
   [].forEach.call($('pl').querySelectorAll('.pp'),function(b){b.onclick=function(e){e.stopPropagation();play(+b.dataset.i)}});
   [].forEach.call($('pl').querySelectorAll('.rt'),function(b){b.onclick=function(e){e.stopPropagation();api('mark',{id:b.dataset.id,h:false})}});
 }
-function add(){var v=$('inp').value.trim();if(!v)return;api('add',v);$('inp').value=''}
-$('addb').onclick=add;
-$('inp').onkeydown=function(e){if(e.key==='Enter')add()};
 $('nxt').onclick=function(){api('next')};
 $('nn2').onclick=function(){stopAu();api('next')};
 $('undo').onclick=function(){api('undo')};
