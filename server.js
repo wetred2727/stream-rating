@@ -1,3 +1,5 @@
+process.on('uncaughtException',e=>console.log('ERR',e&&e.message||e));
+process.on('unhandledRejection',e=>console.log('REJ',e&&e.message||e));
 // Рейтинг для стрима: оценки из чата TikTok + песни из Telegram
 // Ник TikTok и токен Telegram вводятся в приложении. ENV (необязательно): TIKTOK_USER, TG_TOKEN (чтобы не вводить после сна), KEY (пароль), TG_CHAT
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -41,12 +43,14 @@ function startTT(){
  clearTimeout(tmr);
  if(conn){try{conn.disconnect()}catch(e){}conn=null}
  if(!S.tt){st='off';return}
- const T=require('tiktok-live-connector');const C=T.WebcastPushConnection||T.TikTokLiveConnection;
- const c=conn=new C(S.tt);st='connecting';
- const again=()=>{if(conn!==c)return;st='wait';push();tmr=setTimeout(startTT,15000)};
- c.on('chat',d=>{const m=String(d.comment||'').trim().match(/^(10|[1-9])$/);if(m)vote(d.uniqueId,+m[1])});
- c.on('disconnected',again);
- c.connect().then(()=>{if(conn===c){st='live';push()}}).catch(e=>{console.log('TikTok:',e.message||e);again()});
+ try{
+  const T=require('tiktok-live-connector');const C=T.WebcastPushConnection||T.TikTokLiveConnection;
+  const c=conn=new C(S.tt);st='connecting';console.log('TikTok: подключаюсь к @'+S.tt);
+  const again=()=>{if(conn!==c)return;st='wait';push();tmr=setTimeout(startTT,15000)};
+  c.on('chat',d=>{const m=String(d.comment||'').trim().match(/^(10|[1-9])$/);if(m)vote(d.uniqueId,+m[1])});
+  c.on('disconnected',again);
+  c.connect().then(()=>{if(conn===c){st='live';push();console.log('TikTok: подключено')}}).catch(e=>{console.log('TikTok ошибка:',e&&e.message||e);again()});
+ }catch(e){console.log('TikTok сбой:',e&&e.message||e);st='wait';tmr=setTimeout(startTT,30000)}
 }
 // Telegram: аудио или текст боту = новый исполнитель/песня
 let gen=0;
