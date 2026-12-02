@@ -21,16 +21,20 @@ setInterval(()=>{if(dirty)save()},3000);
 process.on('SIGTERM',async()=>{await save();process.exit(0)});
 
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v)}))})};
+const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v),h:x.h||0}))})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
-function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)S.cur=S.p.length-1;push(id)}
+// перехід на інший трек: попередній автоматично стає «прослуханим»
+function go(S,i){if(S.cur!==i){const c=S.p[S.cur];if(c&&!c.h)c.h=Date.now()}S.cur=i}
+function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id)}
 function vote(id,u,n){const S=S_(id),c=S.p[S.cur];if(c){c.v[u]=n;push(id)}}
 const act={
  add:(id,x)=>addSong(id,x),
- sel:(id,x)=>{const S=S_(id);if(Number.isInteger(x)&&S.p[x]){S.cur=x;push(id)}},
+ sel:(id,x)=>{const S=S_(id);if(Number.isInteger(x)&&S.p[x]){go(S,x);push(id)}},
+ next:id=>{const S=S_(id),c=S.p[S.cur],n=S.p.findIndex((p,i)=>!p.h&&i!==S.cur);if(c&&!c.h)c.h=Date.now();if(n>=0)S.cur=n;push(id)},
+ mark:(id,x)=>{const S=S_(id),t=x&&S.p.find(p=>p.id===x.id);if(t){if(x.h){if(!t.h)t.h=Date.now()}else delete t.h;push(id)}},
  undo:id=>{const S=S_(id),c=S.p[S.cur];if(c){const k=Object.keys(c.v).pop();if(k)delete c.v[k];push(id)}},
- del:id=>{const S=S_(id);if(S.cur>=0){S.p.splice(S.cur,1);S.cur=S.p.length?0:-1;push(id)}},
+ del:id=>{const S=S_(id);if(S.cur>=0){S.p.splice(S.cur,1);S.cur=S.p.findIndex(p=>!p.h);push(id)}},
  reset:id=>{const S=S_(id);S.p=[];S.cur=-1;push(id)},
  tt:(id,x)=>{S_(id).tt=String(x||'').replace('@','').trim();startTT(id);push(id)},
  tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)}
