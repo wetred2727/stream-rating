@@ -41,12 +41,25 @@ const act={
 };
 function stop(id){const R=rt(id);clearTimeout(R.tmr);try{R.conn&&R.conn.disconnect()}catch(e){}R.conn=null;R.gen++;R.cl.forEach(r=>r.end());delete RT[id]}
 const body=(q,f)=>{let b='';q.on('data',c=>{b+=c;if(b.length>1e6){b='';q.destroy()}});q.on('end',()=>{let j={};try{j=JSON.parse(b)||{}}catch(e){}f(j)})};
-const page=(r,f)=>fs.readFile(path.join(__dirname,f),(e,d)=>{r.writeHead(e?404:200,{'content-type':'text/html; charset=utf-8'});r.end(d)});
+const page=(r,f,s)=>fs.readFile(path.join(__dirname,f),(e,d)=>{r.writeHead(e?404:200,{'content-type':'text/html; charset=utf-8'});
+ if(e||!s)return r.end(d);
+ const sp=/^\/[a-z0-9-]*$/i.test(s)?s:'/';
+ r.end(String(d).replace('</head>','<link rel="manifest" href="/manifest.webmanifest?s='+sp+'">\n</head>'))});
+const ICONS=new Set(['icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png']);
+const send=(r,f,t,h)=>fs.readFile(path.join(__dirname,f),(e,d)=>{r.writeHead(e?404:200,Object.assign({'content-type':t},h||{}));r.end(d)});
 
 function serve(){
  http.createServer((q,r)=>{
   const u=new URL(q.url,'http://x'),P=u.pathname.split('/'),no=c=>{r.writeHead(c);r.end()};
   const ok=w=>{if(!w)return false;const k=String(q.headers['x-key']||u.searchParams.get('key')||''),a=Buffer.from(k),b=Buffer.from(w);return a.length===b.length&&crypto.timingSafeEqual(a,b)};
+  if(u.pathname==='/sw.js')return send(r,'sw.js','application/javascript; charset=utf-8',{'cache-control':'no-cache','service-worker-allowed':'/'});
+  if(P[1]==='icons'&&ICONS.has(P[2]))return send(r,'icons/'+P[2],'image/png',{'cache-control':'public, max-age=86400'});
+  if(u.pathname==='/manifest.webmanifest'){
+   const s=u.searchParams.get('s')||'/',sp=/^\/[a-z0-9-]*$/i.test(s)?s:'/',adm=sp==='/admin';
+   r.writeHead(200,{'content-type':'application/manifest+json; charset=utf-8','cache-control':'no-cache'});
+   return r.end(JSON.stringify({id:sp,name:adm?'Адмінка':'Стрім-камера',short_name:adm?'Адмінка':'Рейтинг',description:'Оцінка пісень у прямому ефірі',lang:'uk',
+    start_url:sp,scope:'/',display:'standalone',orientation:adm?'any':'portrait',background_color:'#000000',theme_color:'#000000',
+    icons:[{src:'/icons/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icons/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},{src:'/icons/icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]}))}
   if(P[1]==='admin'&&P[2]==='api'&&q.method==='POST'){
    if(!ok(ADMIN))return no(403);
    return body(q,j=>{
@@ -55,7 +68,7 @@ function serve(){
     if(j.a==='key'&&DB.rooms[j.x]){DB.rooms[j.x].key=rand(6);dirty=true}
     r.writeHead(200,{'content-type':'application/json'});
     r.end(JSON.stringify(Object.entries(DB.rooms).map(([id,o])=>({id,name:o.name,key:o.key,tt:o.S.tt,st:rt(id).st,n:o.S.p.length}))))})}
-  if(P[1]==='admin')return page(r,'admin.html');
+  if(P[1]==='admin')return page(r,'admin.html','/admin');
   if(P[1]==='r'){
    const id=P[2],o=DB.rooms[id];if(!o||!ok(o.key))return no(403);
    if(P[3]==='events'){
@@ -71,7 +84,7 @@ function serve(){
     }catch(e){try{no(502)}catch(e2){}}})()}
    if(P[3]==='api'&&q.method==='POST')return body(q,j=>{if(Object.hasOwn(act,j.a)&&DB.rooms[id])act[j.a](id,j.x);r.end('ok')});
    return no(404)}
-  page(r,'index.html')
+  page(r,'index.html',u.pathname)
  }).listen(PORT,()=>{console.log('Сервер запущено, порт '+PORT);if(!ADMIN)console.log('ADMIN_KEY не задано: адмінка вимкнена');if(!UU)console.log('Upstash не підключено: дані зникнуть після перезапуску')});
  setInterval(()=>Object.values(RT).forEach(R=>R.cl.forEach(r=>r.write(': ping\n\n'))),25000);
 }
