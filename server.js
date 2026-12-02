@@ -32,7 +32,8 @@ function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(
 // перехід на інший трек: попередній автоматично стає «прослуханим»
 function go(S,i){if(S.cur!==i){const c=S.p[S.cur];if(c&&!c.h)c.h=Date.now()}S.cur=i}
 function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id)}
-function vote(id,u,n){const S=S_(id),c=S.p[S.cur];if(c){c.v[u]=n;push(id)}}
+const avUrl=d=>{try{const u=d.user||{},p=u.profilePicture||{},c=[d.profilePictureUrl,u.profilePictureUrl,Array.isArray(p.url)?p.url[0]:p.url,Array.isArray(p.urls)?p.urls[0]:p.urls];return String(c.find(x=>typeof x==='string'&&/^https:\/\//.test(x))||'')}catch(e){return ''}};
+function vote(id,u,n,nm,av){const S=S_(id),c=S.p[S.cur];if(c){const had=c.v[u]===10;c.v[u]=n;push(id);if(n===10&&!had&&nm){const d='event: ten\ndata: '+JSON.stringify({u:String(nm).slice(0,24),a:av||''})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}}}
 const act={
  add:(id,x)=>addSong(id,x),
  sel:(id,x)=>{const S=S_(id);if(Number.isInteger(x)&&S.p[x]){go(S,x);push(id)}},
@@ -104,7 +105,7 @@ function startTT(id){
   const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
   const c=R.conn=new C(S.tt,{signApiKey:process.env.EULER_KEY||undefined});R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
   const again=()=>{if(R.conn!==c)return;R.conn=null;R.st='off';push(id)};
-  c.on('chat',d=>{const t=String(d.comment||'').trim(),m=t.match(/^(10|[1-9])$/),u=d.uniqueId||(d.user&&d.user.uniqueId);if(m)vote(id,u,+m[1]);else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
+  c.on('chat',d=>{const t=String(d.comment||'').trim(),m=t.match(/^(10|[1-9])$/),u=d.uniqueId||(d.user&&d.user.uniqueId);if(m)vote(id,u,+m[1],d.nickname||(d.user&&d.user.nickname)||u,avUrl(d));else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
   c.on('disconnected',again);
   c.connect().then(()=>{if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
  }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='off';push(id)}
