@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="uk">
 <head>
@@ -115,6 +114,15 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 .sheet .sec{margin:12px 0 2px}
 .sheet .qh{margin:2px 0 10px}
 
+/* екран правил (коли без камери) */
+#rules{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 225px) 16px 275px;overflow:hidden;background:radial-gradient(circle at 15% 12%,rgba(255,45,111,.38),transparent 55%),radial-gradient(circle at 90% 90%,rgba(24,224,255,.28),transparent 55%),linear-gradient(160deg,#1a0b3a,#07030f)}
+#rules h2{position:absolute;top:calc(env(safe-area-inset-top,0px) + 16px);left:16px;margin:0;font-size:32px;line-height:1.1;font-weight:900;color:#fff;text-shadow:0 0 18px rgba(255,45,111,.7)}
+.rs{display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.3);border-radius:20px;padding:16px 16px;font-size:21px;line-height:1.3;font-weight:600;color:#fff}
+.rs .ri{font-size:38px;flex:none}
+.rs b{color:#fff;font-weight:900}
+.rs b#rbot{color:var(--cy);word-break:break-all}
+.rs b.big{display:inline-block;margin-top:4px;font-size:26px;color:var(--cy)}
+
 /* кнопки нижньої панелі */
 #bar{z-index:15}
 #bar button{width:50px;height:50px;padding:0;font-size:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s}
@@ -124,6 +132,11 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 </head>
 <body>
 <video id="v" autoplay playsinline muted></video>
+<div id="rules" class="hide">
+  <h2>🎵 Оцінка<br>пісень</h2>
+  <div class="rs"><span class="ri">🎧</span><span><b>Автори, кидайте пісні!</b><br>Знайдіть в Telegram бота:<br><b id="rbot">бот не підключено</b></span></div>
+  <div class="rs"><span class="ri">💬</span><span><b>Оцінюємо в чаті</b><br>Пишіть цифру <b class="big">від 1 до 10</b></span></div>
+</div>
 <div id="msg"></div>
 
 <div id="board" class="neo"><h3>🔥 Рейтинг</h3><div id="list"></div></div>
@@ -132,6 +145,7 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 <div id="chat"></div>
 
 <div id="bar">
+  <button id="mode" title="Камера / правила">🖼</button>
   <button id="flip" title="Камера">🔄</button>
   <button id="open" title="Налаштування">⚙</button>
   <button id="openq" title="Черга">📋</button>
@@ -177,10 +191,12 @@ var Q=new URLSearchParams(location.search),RK=(Q.get('r')||'').split('.'),PM=loc
 function api(a,x){fetch(BASE+'/api',{method:'POST',headers:{'content-type':'application/json','x-key':KEY},body:JSON.stringify({a:a,x:x})}).catch(function(){})}
 function avg(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:0}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-var stream=null;
+var stream=null,camOn=true;
 function cam(){
   if(stream)stream.getTracks().forEach(function(t){t.stop()});
+  stream=null;
   var m=$('msg');m.style.display='none';
+  if(!camOn){$('v').srcObject=null;return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){m.textContent='Камера недоступна. Відкрийте посилання в Safari/Chrome через https.';m.style.display='flex';return}
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:S.facing},width:{ideal:1280},height:{ideal:720}},audio:false})
   .then(function(s){stream=s;$('v').srcObject=s})
@@ -240,6 +256,16 @@ $('dim').onclick=function(){openSh(null)};
 [].forEach.call(document.querySelectorAll('.cl'),function(b){b.onclick=function(){openSh(null)}});
 var ovOn=true,chOn=true,CH=[];
 try{chOn=localStorage.getItem('chat')!=='0'}catch(e){}
+try{camOn=localStorage.getItem('cam')!=='0'}catch(e){}
+function vidMode(){
+  $('rules').classList.toggle('hide',camOn);
+  $('v').classList.toggle('hide',!camOn);
+  $('flip').classList.toggle('hide',!camOn);
+  $('mode').textContent=camOn?'🖼':'📷';
+  $('mode').title=camOn?'Показати правила (без камери)':'Увімкнути камеру';
+  $('mode').classList.toggle('act',!camOn);
+}
+$('mode').onclick=function(){camOn=!camOn;try{localStorage.setItem('cam',camOn?'1':'0')}catch(e){}vidMode();cam()};
 function vis(){$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn);$('chat').classList.toggle('hide',!(ovOn&&chOn));$('chb').classList.toggle('p',chOn)}
 function drawChat(){$('chat').innerHTML=CH.slice(-6).map(function(m,i,a){return '<div class="cm"'+(i<a.length-1?' style="animation:none"':'')+'><b>'+esc(m.u)+'</b>'+esc(m.t)+'</div>'}).join('')}
 $('ov').onclick=function(){ovOn=!ovOn;vis()};
@@ -255,10 +281,11 @@ var es=new EventSource(BASE+'/events'+KQ);
 es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
   $('sttt').textContent=T[d.st]||'';
+  $('rbot').textContent=d.tgs==='ok'&&d.tgu?'@'+d.tgu:'бот не підключено';
   var g=$('sttg');if(d.tgs==='ok'){var l='https://t.me/'+d.tgu;g.innerHTML='🟢 Бот @'+esc(d.tgu)+' підключено. Дайте учасникам посилання: '+esc(l)+' <button id="cp">Копіювати</button>';$('cp').onclick=function(){var b=this;if(navigator.clipboard)navigator.clipboard.writeText(l).then(function(){b.textContent='Скопійовано ✅'});else prompt('Посилання',l)}}else g.textContent=G[d.tgs]||G.off};
 es.addEventListener('chatinit',function(e){CH=JSON.parse(e.data);drawChat()});
 es.addEventListener('chat',function(e){CH.push(JSON.parse(e.data));if(CH.length>30)CH.shift();drawChat()});
-render();cam();vis();
+render();vidMode();cam();vis();
 if(!ROOM){var m=$('msg');m.textContent='Немає кімнати. Відкрийте посилання від адміністратора.';m.style.display='flex'}
 </script>
 </body>
