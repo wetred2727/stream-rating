@@ -79,7 +79,7 @@ input{flex:1;font:inherit;color:var(--fg);background:#262626;border:1px solid va
 .acts button{border-radius:12px;padding:10px 12px;font-size:14px}
 .hide{display:none!important}
 button:disabled{opacity:.4}
-.qh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}#cnt{font-size:14px;color:var(--mut)}#nxt{padding:10px 16px}
+.qh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}#cnt{font-size:14px;color:var(--mut)}#nxt{padding:10px 16px}#aut.on{background:var(--grad);color:#fff;box-shadow:0 0 12px rgba(255,45,111,.5)}
 .sec{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:6px 0 0}
 .pi.done{background:#1a1a1a;color:var(--mut)}.pi.done .pn{opacity:.7}.rt{border-radius:999px;padding:6px 10px;font-size:13px;margin-left:8px}
 h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
@@ -165,6 +165,7 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
   <button id="openq" title="Черга">📋</button>
   <button id="ov" title="Оверлей">👁</button>
   <button id="chb" class="p" title="Чат">💬</button>
+  <button id="fsb" class="p" title="На весь екран">⛶</button>
 </div>
 
 <div id="dim"></div>
@@ -188,7 +189,7 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 <div id="sheetQ" class="sheet">
   <div class="sh"><div class="st"><span class="ic">📋</span>Черга <span class="qb" id="qc">0</span></div><button class="cl x" aria-label="Закрити">✕</button></div>
   <div class="sb">
-    <div class="qh"><span id="cnt"></span><button class="p" id="nxt">Наступний ▶</button></div>
+    <div class="qh"><span id="cnt"></span><span style="display:flex;gap:8px"><button class="pp" id="aut" style="width:auto;padding:10px 14px;border-radius:999px">Авто: вимк.</button><button class="p" id="nxt">Наступний ▶</button></span></div>
     <div class="pl" id="pl"></div>
     <div class="acts">
       <button id="undo">↩ Скасувати оцінку</button>
@@ -243,7 +244,7 @@ function render(){
   $('qc').textContent=q.length;
   var more=q.filter(function(o){return o.i!==S.cur}).length,canNext=more>0||!!(c&&!c.h);
   $('nxt').disabled=!canNext;$('nn2').disabled=!canNext;
-  $('nq').textContent=more?'· далі: '+more:'· черга порожня';
+  $('nq').textContent=(more?'· далі: '+more:'· черга порожня')+(AUTO?' · авто':'');
   function item(o){var x=o.x,i=o.i,d=!!x.h,sc=x.s.length?avg(x.s).toFixed(1):'';
     var sub=d?(x.s.length?'Підсумок '+sc+' · '+x.s.length+' оц.':'без оцінок'):(x.s.length?sc+' · '+x.s.length+' оц.':'немає оцінок');
     return '<div class="pi'+(i===S.cur?' sel':'')+(d?' done':'')+'" data-i="'+i+'"><span class="pn">'+(d?'✅ ':'')+esc(x.n)+'<br><small>'+sub+(x.a?'':' · без аудіо')+'</small></span>'+(x.a?'<button class="pp" data-i="'+i+'">'+(x.id===pid?'⏹':'▶')+'</button>':'')+(d?'<button class="rt" data-id="'+x.id+'" title="Повернути в чергу">↩ У чергу</button>':'')+'</div>'}
@@ -289,14 +290,20 @@ $('mode').onclick=function(){camOn=!camOn;try{localStorage.setItem('cam',camOn?'
 function vis(){$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn);$('chat').classList.toggle('hide',!(ovOn&&chOn));$('chb').classList.toggle('p',chOn);fit()}
 function drawChat(){$('chat').innerHTML=CH.slice(-6).map(function(m,i,a){return '<div class="cm"'+(i<a.length-1?' style="animation:none"':'')+'><b>'+esc(m.u)+'</b>'+esc(m.t)+'</div>'}).join('')}
 $('ov').onclick=function(){ovOn=!ovOn;vis()};
+$('fsb').onclick=function(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(function(){})}catch(e){}};
 $('chb').onclick=function(){chOn=!chOn;try{localStorage.setItem('chat',chOn?'1':'0')}catch(e){}vis()};
 $('ttb').onclick=function(){api('tt',$('tt').value)};
 $('tgb').onclick=function(){api('tg',$('tg').value);$('tg').value=''};
 var T={off:'⚪ Не підключено. Введіть нік і натисніть «Підключити».',connecting:'🟡 Підключаюсь…',live:'🟢 Підключено, оцінки з чату йдуть.',wait:'🟡 Чекаємо початку ефіру, підключиться саме.'};
 var G={off:'⚪ Бота не підключено. Вставте токен і натисніть «Зберегти». Порожнє поле вимкне бота.',wait:'🟡 Перевіряю токен…',bad:'🔴 Токен не підійшов. У @BotFather: /mybots → ваш бот → API Token.'};
-var au=null,pid=null;
+var au=null,pid=null,AUTO=false,AUTO_DELAY=8000,atm=null;
+try{AUTO=localStorage.getItem('auto')==='1'}catch(e){}
+function autoUi(){var b=$('aut');b.textContent=AUTO?'Авто: увімк.':'Авто: вимк.';b.classList.toggle('on',AUTO)}
+function autoNext(){atm=null;if(!AUTO||pid)return;var n=S.p.findIndex(function(p,i){return !p.h&&i!==S.cur});if(n<0)return;if(S.p[n].a)play(n);else api('next')}
+$('aut').onclick=function(){AUTO=!AUTO;try{localStorage.setItem('auto',AUTO?'1':'0')}catch(e){}if(!AUTO&&atm){clearTimeout(atm);atm=null}autoUi();render()};
+autoUi();
 function stopAu(){if(au){au.pause();au=null}pid=null}
-function play(i){var x=S.p[i];if(!x||!x.a)return;if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio(BASE+'/audio/'+x.id+KQ);au.onended=function(){stopAu();render()};au.onerror=function(){stopAu();render()};au.play().catch(function(){stopAu();render()});api('sel',i);render()}
+function play(i){var x=S.p[i];if(!x||!x.a)return;if(atm){clearTimeout(atm);atm=null}if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio(BASE+'/audio/'+x.id+KQ);au.onended=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,AUTO_DELAY)}};au.onerror=function(){stopAu();render()};au.play().catch(function(){stopAu();render()});api('sel',i);render()}
 var es=new EventSource(BASE+'/events'+KQ);
 es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
