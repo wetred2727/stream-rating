@@ -18,7 +18,6 @@ function vote(u,n){const c=S.p[S.cur];if(c){c.v[u]=n;push()}}
 const act={
  add:x=>addSong(x),
  sel:x=>{if(S.p[x]){S.cur=x;push()}},
- score:x=>{const c=S.p[S.cur];if(c&&x>=1&&x<=10){c.m.push(x);push()}},
  undo:()=>{const c=S.p[S.cur];if(c){if(c.m.length)c.m.pop();else{const k=Object.keys(c.v).pop();if(k)delete c.v[k]}push()}},
  del:()=>{if(S.cur>=0){S.p.splice(S.cur,1);S.cur=S.p.length?0:-1;push()}},
  reset:()=>{S.p=[];S.cur=-1;push()},
@@ -73,13 +72,13 @@ function startTG(){
     for(const u of r.result||[]){
      off=u.update_id+1;const m=u.message;if(!m||m.chat.type!=='private')continue;
      const id=m.chat.id,t=(m.text||'').trim(),d=dlg[id];
-     if(!d||t==='/start'){dlg[id]={step:'title'};await tgSend(tok,id,'Введите название песни');continue}
-     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,id,'Введите исполнителя');continue}
-     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,id,'Теперь отправьте саму песню (аудиофайлом)');continue}
+     if(!d||t==='/start'){dlg[id]={step:'title'};await tgSend(tok,id,'Назва треку');continue}
+     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,id,'Виконавець');continue}
+     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,id,'Сам трек (надішліть аудіофайлом)');continue}
      const a=m.audio||(m.document&&/^audio\//.test(m.document.mime_type||'')?m.document:null)||m.voice;
-     if(!a){await tgSend(tok,id,'Нужен аудиофайл. Отправьте песню ещё раз.');continue}
+     if(!a){await tgSend(tok,id,'Потрібен аудіофайл. Надішліть трек ще раз.');continue}
      addSong(d.artist+' – '+d.title,{fid:a.file_id,mime:a.mime_type});delete dlg[id];
-     await tgSend(tok,id,'Принято ✅ Ваша песня в очереди. Чтобы отправить ещё одну, нажмите /start');
+     await tgSend(tok,id,'Прийнято ✅ Ваш трек у черзі. Щоб надіслати ще один, натисніть /start');
     }
    }catch(e){await new Promise(r=>setTimeout(r,5000))}
   }
