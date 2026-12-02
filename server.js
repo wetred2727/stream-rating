@@ -76,7 +76,7 @@ function startTT(id){
  if(!S.tt){R.st='off';return}
  try{
   const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
-  const c=R.conn=new C(S.tt);R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
+  const c=R.conn=new C(S.tt,{processInitialData:false,enableExtendedGiftInfo:false,signApiKey:process.env.EULER_KEY||undefined});R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
   const again=()=>{if(R.conn!==c)return;R.st='wait';push(id);R.tmr=setTimeout(()=>startTT(id),15000)};
   c.on('chat',d=>{const m=String(d.comment||'').trim().match(/^(10|[1-9])$/);if(m)vote(id,d.uniqueId,+m[1])});
   c.on('disconnected',again);
