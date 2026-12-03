@@ -35,7 +35,7 @@ function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:
 const avUrl=d=>{try{const u=d.user||{},p=u.profilePicture||{},c=[d.profilePictureUrl,u.profilePictureUrl,Array.isArray(p.url)?p.url[0]:p.url,Array.isArray(p.urls)?p.urls[0]:p.urls];return String(c.find(x=>typeof x==='string'&&/^https:\/\//.test(x))||'')}catch(e){return ''}};
 function vote(id,u,n,nm,av){const S=S_(id),c=S.p[S.cur];if(S.mode==='fb')return;if(c){const had=c.v[u]===10;c.v[u]=n;push(id);if(n===10&&!had&&nm){const d='event: ten\ndata: '+JSON.stringify({u:String(nm).slice(0,24),a:av||''})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}}}
 function ev(id,name,o){const d='event: '+name+'\ndata: '+JSON.stringify(o)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
-function likeEv(id,u,n,k,a){ev(id,'like',{u:String(u||'').slice(0,30),n:String(n||u||'').slice(0,30),k:Math.min(+k||1,50),a:a||''})}
+function likeEv(id,u,n,k,a){ev(id,'like',{u:String(u||'').slice(0,30),n:String(n||u||'').slice(0,30),k:Math.max(1,Math.floor(+k||1)),a:a||''})}
 function giftEv(id,u,n,a,dm){ev(id,'gift',{u:String(u||'').slice(0,30),n:String(n||u||'').slice(0,30),a:a||'',d:+dm||1})}
 const act={
  add:(id,x)=>addSong(id,x),
