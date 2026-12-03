@@ -145,7 +145,9 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 
 /* кнопки нижньої панелі */
 #bar{z-index:15}
-#bar button{width:50px;height:50px;padding:0;font-size:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s}
+#bar{gap:6px;--b:min(44px,calc((100vw - 36px)/7))}
+#fb{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:3;background:#17692f}
+#bar button{width:var(--b);height:var(--b);padding:0;font-size:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s}
 #bar button:active{transform:scale(.92)}
 #bar button.act{background:var(--grad);border-color:transparent;box-shadow:0 0 18px rgba(122,60,255,.7)}
 </style>
@@ -168,6 +170,7 @@ h4{margin:16px 0 8px;font-size:15px}h4 small{color:var(--mut);font-weight:400}
 
 <div id="bar">
   <button id="mode" title="Камера / правила">🖼</button>
+  <button id="fbb" title="Футбол">⚽</button>
   <button id="flip" title="Камера">🔄</button>
   <button id="open" title="Налаштування">⚙</button>
   <button id="openq" title="Черга">📋</button>
@@ -300,9 +303,19 @@ function vidMode(){
   $('mode').classList.toggle('act',!camOn);
 }
 $('mode').onclick=function(){camOn=!camOn;try{localStorage.setItem('cam',camOn?'1':'0')}catch(e){}vidMode();cam()};
-function vis(){$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn);$('chat').classList.toggle('hide',!(ovOn&&chOn));$('chb').classList.toggle('p',chOn);fit()}
+function vis(){$('hud').classList.toggle('hide',fbOn);$('board').classList.toggle('hide',!ovOn);$('now').classList.toggle('hide',!ovOn);$('chat').classList.toggle('hide',!(ovOn&&chOn&&!fbOn));$('chb').classList.toggle('p',chOn);fit()}
 function drawChat(){$('chat').innerHTML=CH.slice(-6).map(function(m,i,a){return '<div class="cm"'+(i<a.length-1?' style="animation:none"':'')+'><b>'+esc(m.u)+'</b>'+esc(m.t)+'</div>'}).join('')}
 $('ov').onclick=function(){ovOn=!ovOn;vis()};
+var fbOn=false,fbF=null;
+function fbMode(){
+  if(fbOn&&ROOM&&!fbF){fbF=document.createElement('iframe');fbF.id='fb';fbF.src='/football?room='+encodeURIComponent(ROOM)+'&key='+encodeURIComponent(KEY);$('hud').parentNode.insertBefore(fbF,$('hud'))}
+  if(fbF)fbF.classList.toggle('hide',!fbOn);
+  $('fbb').classList.toggle('act',fbOn);
+  $('fbb').title=fbOn?'Повернутись до пісень':'Футбол';
+  ['openq','ov','chb'].forEach(function(n){$(n).classList.toggle('hide',fbOn)});
+  if(fbOn){stopAu();if(atm){clearTimeout(atm);atm=null}if(curSh==='sheetQ')openSh(null)}
+  vis()}
+$('fbb').onclick=function(){api('mode',fbOn?'':'fb')};
 $('chb').onclick=function(){chOn=!chOn;try{localStorage.setItem('chat',chOn?'1':'0')}catch(e){}vis()};
 $('ttb').onclick=function(){api('tt',$('tt').value)};
 $('tgb').onclick=function(){api('tg',$('tg').value);$('tg').value=''};
@@ -311,7 +324,7 @@ var G={off:'⚪ Бота не підключено. Вставте токен і
 var au=null,pid=null,AUTO=false,AUTO_DELAY=8000,atm=null;
 try{AUTO=localStorage.getItem('auto')==='1'}catch(e){}
 function autoUi(){var b=$('aut');b.textContent=AUTO?'Авто: увімк.':'Авто: вимк.';b.classList.toggle('on',AUTO)}
-function autoNext(){atm=null;if(!AUTO||pid)return;var n=S.p.findIndex(function(p,i){return !p.h&&i!==S.cur});if(n<0)return;if(S.p[n].a)play(n);else api('next')}
+function autoNext(){atm=null;if(!AUTO||pid||fbOn)return;var n=S.p.findIndex(function(p,i){return !p.h&&i!==S.cur});if(n<0)return;if(S.p[n].a)play(n);else api('next')}
 $('aut').onclick=function(){AUTO=!AUTO;try{localStorage.setItem('auto',AUTO?'1':'0')}catch(e){}if(!AUTO&&atm){clearTimeout(atm);atm=null}autoUi();render()};
 autoUi();
 function stopAu(){if(au){au.pause();au=null}pid=null;prog()}
@@ -325,7 +338,7 @@ function prog(){var pr=$('pr'),hid=pr.classList.contains('hide');
   if(!seeking){$('pt').textContent=fmt(au.currentTime);var v=ok?au.currentTime/d*1000:0;$('ps').value=v;$('ps').style.setProperty('--p',(v/10)+'%')}}
 $('ps').oninput=function(){seeking=true;var d=au&&au.duration;if(d&&isFinite(d))$('pt').textContent=fmt(this.value/1000*d);this.style.setProperty('--p',(this.value/10)+'%')};
 $('ps').onchange=function(){if(au&&isFinite(au.duration)&&au.duration>0)au.currentTime=this.value/1000*au.duration;seeking=false;prog()};
-function play(i){var x=S.p[i];if(!x||!x.a)return;if(atm){clearTimeout(atm);atm=null}if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio(BASE+'/audio/'+x.id+KQ);au.ontimeupdate=prog;au.onloadedmetadata=prog;au.ondurationchange=prog;au.onseeked=prog;au.onended=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,AUTO_DELAY)}};au.onerror=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,2000)}};au.play().catch(function(e){stopAu();render();if(AUTO&&!(e&&e.name==='NotAllowedError')){clearTimeout(atm);atm=setTimeout(autoNext,2000)}});api('sel',i);render()}
+function play(i){var x=S.p[i];if(fbOn||!x||!x.a)return;if(atm){clearTimeout(atm);atm=null}if(pid===x.id){stopAu();render();return}stopAu();pid=x.id;au=new Audio(BASE+'/audio/'+x.id+KQ);au.ontimeupdate=prog;au.onloadedmetadata=prog;au.ondurationchange=prog;au.onseeked=prog;au.onended=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,AUTO_DELAY)}};au.onerror=function(){stopAu();render();if(AUTO){clearTimeout(atm);atm=setTimeout(autoNext,2000)}};au.play().catch(function(e){stopAu();render();if(AUTO&&!(e&&e.name==='NotAllowedError')){clearTimeout(atm);atm=setTimeout(autoNext,2000)}});api('sel',i);render()}
 var tenLive=0,TCOL=['#ff2d6f','#7a3cff','#18e0ff','#ffd23c','#ffffff'];
 function tenBurst(k){
   var ns=$('ns'),nw=$('now');if(!ns||!nw||!ns.animate)return;
@@ -366,7 +379,7 @@ function tenShow(nm,av){
     document.body.appendChild(e);
     e.animate([{transform:'translate(0,0) rotate(0deg)',opacity:1},{transform:'translate('+dr+'px,'+Math.round(window.innerHeight*0.55)+'px) rotate('+r+'deg)',opacity:1,offset:.7},{transform:'translate('+Math.round(dr*1.2)+'px,'+Math.round(window.innerHeight*0.8)+'px) rotate('+Math.round(r*1.3)+'deg)',opacity:0}],{duration:1500+Math.random()*1300,delay:Math.random()*500,easing:'cubic-bezier(.3,.1,.6,1)',fill:'both'}).onfinish=(function(el){return function(){el.remove()}})(e)}}
 var es=new EventSource(BASE+'/events'+KQ);
-es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
+es.onmessage=function(e){var d=JSON.parse(e.data);S.p=d.p;S.cur=d.cur;if(!!d.fb!==fbOn){fbOn=!!d.fb;fbMode()}if(pid&&!S.p.some(function(x){return x.id===pid}))stopAu();render();
   if(document.activeElement!==$('tt'))$('tt').value=d.tt||'';
   $('sttt').textContent=T[d.st]||'';
   $('rbot').textContent=d.tgs==='ok'&&d.tgu?'@'+d.tgu:'бот не підключено';
@@ -377,7 +390,7 @@ es.addEventListener('sayres',function(e){try{var j=JSON.parse(e.data);$('stsy').
 es.addEventListener('ten',function(e){try{var j=JSON.parse(e.data);tenShow(j.u,j.a)}catch(x){}});
 es.addEventListener('chatinit',function(e){CH=JSON.parse(e.data);drawChat()});
 es.addEventListener('chat',function(e){CH.push(JSON.parse(e.data));if(CH.length>30)CH.shift();drawChat()});
-render();vidMode();cam();vis();
+render();vidMode();cam();fbMode();
 if(!ROOM){var m=$('msg');m.textContent='Немає кімнати. Відкрийте посилання від адміністратора.';m.style.display='flex'}
 
 // PWA: service worker + не гасити екран під час ефіру
