@@ -37,12 +37,14 @@ function login(m){$('l').innerHTML='<p>'+(m||'Введіть пароль адм
 function call(a,x){fetch('/admin/api',{method:'POST',headers:{'content-type':'application/json','x-key':A},body:JSON.stringify({a:a,x:x})})
  .then(function(r){if(r.status===403){login('Невірний пароль, або ADMIN_KEY не задано на сервері.');throw 0}return r.json()})
  .then(function(d){R={};$('l').innerHTML=d.map(function(o){R[o.id]=o;
-  return '<div class="c"><b>'+esc(o.name)+'</b><small>'+(o.tt?'@'+esc(o.tt)+' · ':'')+T[o.st]+' · треків: '+o.n+'</small><div class="r"><button class="p" data-c="'+o.id+'">Копіювати посилання</button><button data-k="'+o.id+'">Новий ключ</button><button data-d="'+o.id+'">Видалити</button></div></div>'}).join('')||'<p>Поки немає ведучих.</p>'})
+  return '<div class="c"><b>'+esc(o.name)+'</b><small>'+(o.tt?'@'+esc(o.tt)+' · ':'')+T[o.st]+' · треків: '+o.n+'</small><div class="r"><button class="p" data-c="'+o.id+'">Копіювати посилання</button><button data-f="'+o.id+'">Лінк футболу</button><button data-k="'+o.id+'">Новий ключ</button><button data-d="'+o.id+'">Видалити</button></div></div>'}).join('')||'<p>Поки немає ведучих.</p>'})
  .catch(function(){})}
 $('a').onclick=function(){var v=$('n').value.trim();if(!v)return;$('n').value='';call('add',v)};
 $('l').onclick=function(e){var b=e.target,o;
  if(b.dataset.c){o=R[b.dataset.c];var u=location.origin+'/'+o.id+'-'+o.key;
   if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){b.textContent='Скопійовано ✅'});else prompt('Посилання',u)}
+ if(b.dataset.f){o=R[b.dataset.f];var u2=location.origin+'/football?room='+encodeURIComponent(o.id)+'&key='+encodeURIComponent(o.key);
+  if(navigator.clipboard)navigator.clipboard.writeText(u2).then(function(){b.textContent='Скопійовано ✅'});else prompt('Посилання',u2)}
  if(b.dataset.k&&confirm('Новий ключ? Старе посилання перестане працювати.'))call('key',b.dataset.k);
  if(b.dataset.d&&confirm('Видалити ведучого з усіма даними?'))call('del',b.dataset.d)};
 if(A)call('list');else login();
