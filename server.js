@@ -26,14 +26,14 @@ async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);
  const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
  const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>6)AC.delete(AC.keys().next().value);return b}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v),h:x.h||0}))})};
+const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v),h:x.h||0})),fb:S.mode==='fb'?1:0})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 // перехід на інший трек: попередній автоматично стає «прослуханим»
 function go(S,i){if(S.cur!==i){const c=S.p[S.cur];if(c&&!c.h)c.h=Date.now()}S.cur=i}
 function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id)}
 const avUrl=d=>{try{const u=d.user||{},p=u.profilePicture||{},c=[d.profilePictureUrl,u.profilePictureUrl,Array.isArray(p.url)?p.url[0]:p.url,Array.isArray(p.urls)?p.urls[0]:p.urls];return String(c.find(x=>typeof x==='string'&&/^https:\/\//.test(x))||'')}catch(e){return ''}};
-function vote(id,u,n,nm,av){const S=S_(id),c=S.p[S.cur];if(c){const had=c.v[u]===10;c.v[u]=n;push(id);if(n===10&&!had&&nm){const d='event: ten\ndata: '+JSON.stringify({u:String(nm).slice(0,24),a:av||''})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}}}
+function vote(id,u,n,nm,av){const S=S_(id),c=S.p[S.cur];if(S.mode==='fb')return;if(c){const had=c.v[u]===10;c.v[u]=n;push(id);if(n===10&&!had&&nm){const d='event: ten\ndata: '+JSON.stringify({u:String(nm).slice(0,24),a:av||''})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}}}
 function ev(id,name,o){const d='event: '+name+'\ndata: '+JSON.stringify(o)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function likeEv(id,u,n,k,a){ev(id,'like',{u:String(u||'').slice(0,30),n:String(n||u||'').slice(0,30),k:Math.min(+k||1,50),a:a||''})}
 function giftEv(id,u,n,a,dm){ev(id,'gift',{u:String(u||'').slice(0,30),n:String(n||u||'').slice(0,30),a:a||'',d:+dm||1})}
@@ -48,6 +48,7 @@ const act={
  tt:(id,x)=>{S_(id).tt=String(x||'').replace('@','').trim();startTT(id);push(id)},
  tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)},
  say:(id,x)=>{say(id,x)},
+ mode:(id,x)=>{S_(id).mode=x==='fb'?'fb':'';push(id)},
  like:(id,x)=>likeEv(id,'test','Test',+x||1),
  gift:(id,x)=>giftEv(id,'test','Test','',+x||1)
 };
