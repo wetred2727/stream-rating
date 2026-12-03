@@ -16,7 +16,8 @@ const LIKES=100, ROUND=300, QMAX=15;
 const Q=new URLSearchParams(location.search), room=Q.get('room'), key=Q.get('key');
 const TOP=+Q.get('top')||0.15, BOT=+Q.get('bot')||0.62;
 const cv=document.getElementById('c'), x=cv.getContext('2d'), H=640, GW=360, GH=330;
-let W=360;function fit(){W=Math.max(300,Math.round(H*innerWidth/innerHeight));cv.width=W;cv.height=H}fit();addEventListener('resize',fit);
+let W=360,K=1,lw=0,lh=0;const QD=+Q.get('q')||3;
+function fit(){if(!innerHeight||!innerWidth)return;lw=innerWidth;lh=innerHeight;const d=Math.min(window.devicePixelRatio||1,QD);K=innerHeight*d/H;W=Math.max(300,Math.round(H*innerWidth/innerHeight));cv.width=Math.round(W*K);cv.height=Math.round(H*K)}fit();addEventListener('resize',fit);
 const FONT='"Arial Black",Impact,system-ui,sans-serif';
 const S0={x:180,y:282}, GL=105, GR=255, GY=64, SIT_X=284, COL=['#e63946','#457b9d','#f4a261','#2a9d8f','#9b5de5','#ef476f'];
 let flash=0,fl=[],aim={},rg=0,kj=0,shout=null,score={},charge={},boost={},queue=[],pq=[],parts=[],shot=null,run=0,kx=180,kt=180,msg=null,left=ROUND,endAt=0,redUntil=0,status='off',ball={x:S0.x,y:S0.y,r:1};
@@ -90,17 +91,11 @@ function step(now){
     else if(shot.phase==='back'){const q=(now-shot.t1)/550;ball.x=shot.bx+(shot.bx<180?-1:1)*60*q;ball.y=GY+80*q;ball.r=0.45+0.3*q}
   }
   rg+=(Math.min(1,run/6)-rg)*0.08;if(redUntil>now)kt=SIT_X;else if(kt===SIT_X)kt=180;kx+=(kt-kx)*((redUntil>now||kx>250)?0.04:(0.14+0.2*rg));parts=parts.filter(p=>(p.x+=p.vx,p.y+=p.vy,p.vy+=0.18,--p.l>0));
-  if(!endAt){
-    left-=1/60;
-    if(left<=0){
-      const top=Object.values(score).sort((a,b)=>b.g-a.g)[0];
-      queue=[];pq=[];run=0;rg=0;redUntil=0;aim={};endAt=now+8000;
-      banner(top&&top.g?'ПЕРЕМОЖЕЦЬ: '+top.n+' · '+top.g:'Ніхто не забив','#ffd23f',8000);
-    }
-  }else if(now>endAt){endAt=0;left=ROUND;score={};charge={};boost={};shot=null;parts=[];ball={x:S0.x,y:S0.y,r:1}}
 }
 function rr(a,b,w,k,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+k,r);x.arcTo(a+w,b+k,a,b+k,r);x.arcTo(a,b+k,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
 function draw(now){
+  if(!K||!innerHeight)return;
+  x.setTransform(K,0,0,K,0,0);
   for(let i=0;i<10;i++){const g=x.createLinearGradient(0,i*64,0,i*64+64);g.addColorStop(0,i%2?'#26a04f':'#1d8644');g.addColorStop(1,i%2?'#1f8a41':'#177236');x.fillStyle=g;x.fillRect(0,i*64,W,64)}
   const vg=x.createRadialGradient(W/2,H*0.4,60,W/2,H*0.4,420);vg.addColorStop(0,'rgba(255,255,255,.08)');vg.addColorStop(1,'rgba(0,0,0,.4)');x.fillStyle=vg;x.fillRect(0,0,W,H);
   const s=Math.min((BOT-TOP)*H/GH,W/GW),dx=(W/s-GW)/2;x.save();x.translate((W-GW*s)/2,TOP*H);x.scale(s,s);
@@ -196,10 +191,6 @@ function draw(now){
   parts.forEach(p=>{x.fillStyle=p.c;x.fillRect(p.x,p.y,5,5)});
   fl=fl.filter(b=>(b.y-=b.v,b.l++,b.y>40));fl.forEach(b=>{const bx=b.x+Math.sin(b.l/14)*b.d;x.globalAlpha=Math.min(1,b.y/80);drawAv(b.u,b.n,bx,b.y,9);x.fillStyle='#ff3b5c';x.font='10px '+FONT;x.textAlign='center';x.fillText('❤',bx+11,b.y-7)});x.globalAlpha=1;
   // верхня смужка
-  const m=Math.max(0,Math.ceil(left)),nq=queue.length+pq.length;
-  x.fillStyle='rgba(0,0,0,.45)';rr(6,2,50,18,9);x.fill();x.textAlign='center';x.font='12px '+FONT;x.fillStyle='#fff';
-  x.fillText(String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),31,15);
-  x.fillStyle='rgba(0,0,0,.45)';
   x.fillStyle=status==='live'?'#4cd964':status==='wait'?'#ffd23f':'#888';x.beginPath();x.arc(350,11,4,0,7);x.fill();
   if(red){x.fillStyle='#d11';rr(GL-12,67,GR-GL+24,25,9);x.fill();x.fillStyle='#fff';x.textAlign='center';x.font='10px '+FONT;x.fillText('ВОРОТАР ВИДАЛЕНИЙ',180,78);x.font='8px '+FONT;x.fillText('СЕРІЯ З 5 ПЕНАЛЬТІ',180,88)}
   // ліва колонка (край екрана): правило, ТОП-10, подарунки
@@ -226,11 +217,18 @@ function draw(now){
     const y=268+i*15;x.fillStyle='#ffd23f';x.beginPath();x.arc(11,y+5,4,0,7);x.fill();x.strokeStyle='#b8860b';x.lineWidth=1.2;x.stroke();
     x.fillStyle=r[2];x.font='10px '+FONT;x.fillText(r[0],19,y+9);x.fillStyle='#fff';x.font='8px '+FONT;x.fillText(r[1],45,y+9)});
   x.restore();
-  // черга: видно скільки і хто наступні
-  const nxt=[...pq,...queue];
-  x.fillStyle='rgba(8,30,16,.88)';rr(232,266,112,32,10);x.fill();x.strokeStyle=nxt.length?'#ffd23f':'rgba(255,255,255,.3)';x.lineWidth=2;x.stroke();
-  x.textAlign='left';x.fillStyle=nxt.length?'#ffd23f':'#fff';x.font='11px '+FONT;x.fillText('ЧЕРГА: '+nxt.length,240,279);
-  nxt.slice(0,5).forEach((q,i)=>drawAv(q.u,q.n,246+i*17,290,6));
+  // черга: смужка на всю ширину під правилами, ніки біжать
+  {const nxt=[...pq,...queue],QY=334,QH=26,QX=-dx+3,QW=W/s-6;
+  x.fillStyle='rgba(8,30,16,.88)';rr(QX,QY,QW,QH,13);x.fill();x.strokeStyle=nxt.length?'#ffd23f':'rgba(255,255,255,.3)';x.lineWidth=2;x.stroke();
+  x.textAlign='left';x.fillStyle=nxt.length?'#ffd23f':'#fff';x.font='11px '+FONT;const lb='ЧЕРГА: '+nxt.length;x.fillText(lb,QX+12,QY+17);
+  const ax=QX+12+x.measureText(lb).width+10,aw=QX+QW-12-ax;
+  if(nxt.length&&aw>20){
+    x.font='11px '+FONT;const G=22,ws=nxt.map(q=>x.measureText(q.n.slice(0,14)).width+24+G),TW=ws.reduce((p,c)=>p+c,0),run=TW>aw+G;
+    x.save();x.beginPath();x.rect(ax,QY+2,aw,QH-4);x.clip();
+    const paint=o=>{let ix=ax+o;nxt.forEach((q,i)=>{if(ix<ax+aw&&ix+ws[i]>ax){drawAv(q.u,q.n,ix+7,QY+13,7);x.font='11px '+FONT;x.textAlign='left';x.fillStyle=i?'#fff':'#ffd23f';x.fillText(q.n.slice(0,14),ix+19,QY+17)}ix+=ws[i]})};
+    const off=run?-((now/1000*40)%TW):0;paint(off);if(run)paint(off+TW);
+    x.restore()
+  }else if(!nxt.length){x.font='10px '+FONT;x.fillStyle='rgba(255,255,255,.55)';x.fillText('порожньо',ax,QY+17)}}
   // вратар лається при червоній
   if(red){const T=['Та за що?!','ВАР!','Ганьба!','Нечесно!','Суддя!!!'],ph=now/2400|0,a=(now%2400)/1700;
     if(a<1){const t=T[ph%5];x.font='11px '+FONT;const w=x.measureText(t).width+16;x.globalAlpha=a>.85?(1-a)*6.7:1;x.fillStyle='#fff';rr(270,76,w,19,9);x.fill();x.fillStyle='#d11';x.textAlign='center';x.fillText(t,270+w/2,89);x.globalAlpha=1}}
@@ -255,7 +253,7 @@ function draw(now){
   if(flash&&now-flash<900){x.fillStyle='rgba(230,30,40,'+(.38*(1-(now-flash)/900))+')';x.fillRect(0,0,W,H)}
 }
 let last=0;
-function loop(now){if(now-last>=14){last=now;step(now)}draw(now);requestAnimationFrame(loop)}
+function loop(now){if((lw!==innerWidth||lh!==innerHeight)&&innerHeight)fit();if(now-last>=14){last=now;step(now)}draw(now);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 if(room&&key){
   const es=new EventSource('/r/'+encodeURIComponent(room)+'/events?key='+encodeURIComponent(key));
