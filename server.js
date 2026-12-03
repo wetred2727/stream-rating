@@ -137,8 +137,8 @@ function startTT(id){
   const c=R.conn=new C(S.tt,{signApiKey:process.env.EULER_KEY||undefined,sessionId:SESS||undefined,ttTargetIdc:IDC||undefined});R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
   const again=()=>{if(R.conn!==c)return;R.conn=null;R.st='off';push(id)};
   c.on('chat',d=>{const t=String(d.comment||'').trim(),m=t.match(/^(10|[1-9])$/),u=d.uniqueId||(d.user&&d.user.uniqueId);if(u&&t)ev(id,'say',{u:String(u).slice(0,30),n:String(d.nickname||(d.user&&d.user.nickname)||u).slice(0,30),a:avUrl(d),t:t.slice(0,60)});if(m)vote(id,u,+m[1],d.nickname||(d.user&&d.user.nickname)||u,avUrl(d));else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
-  c.on('like',d=>{const u=d.uniqueId||(d.user&&d.user.uniqueId);if(u)likeEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,d.likeCount,avUrl(d))});
-  c.on('gift',d=>{if(d.giftType===1&&d.repeatEnd===false)return;const u=d.uniqueId||(d.user&&d.user.uniqueId);if(!u)return;const one=d.diamondCount!=null?d.diamondCount:(d.giftDetails&&d.giftDetails.diamondCount)||1;giftEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,avUrl(d),one*(d.repeatCount||1))});
+  c.on('like',d=>{console.log('LIKE['+id+']',JSON.stringify(d).slice(0,300));const u=d.uniqueId||(d.user&&d.user.uniqueId);if(u)likeEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,d.likeCount,avUrl(d))});
+  c.on('gift',d=>{console.log('GIFT['+id+']',JSON.stringify(d).slice(0,500));const gt=(d.giftDetails&&d.giftDetails.giftType)!=null?d.giftDetails.giftType:d.giftType;if(gt===1&&!d.repeatEnd)return;const u=d.uniqueId||(d.user&&d.user.uniqueId);if(!u)return;const one=d.diamondCount!=null?d.diamondCount:(d.giftDetails&&d.giftDetails.diamondCount)||1;giftEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,avUrl(d),one*(d.repeatCount||1))});
   c.on('disconnected',again);
   c.connect().then(()=>{if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
  }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='off';push(id)}
