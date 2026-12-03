@@ -43,9 +43,10 @@ const act={
  del:id=>{const S=S_(id);if(S.cur>=0){S.p.splice(S.cur,1);S.cur=S.p.findIndex(p=>!p.h);push(id)}},
  reset:id=>{const S=S_(id);S.p=[];S.cur=-1;push(id)},
  tt:(id,x)=>{S_(id).tt=String(x||'').replace('@','').trim();startTT(id);push(id)},
- tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)}
+ tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)},
+ say:(id,x)=>{say(id,x)}
 };
-function stop(id){const R=rt(id);clearTimeout(R.tmr);try{R.conn&&R.conn.disconnect()}catch(e){}R.conn=null;R.gen++;R.cl.forEach(r=>r.end());delete RT[id]}
+function stop(id){const R=rt(id);clearTimeout(R.tmr);Object.values(R.out||{}).forEach(o=>{clearTimeout(o.tm);try{o.c.disconnect()}catch(e){}});try{R.conn&&R.conn.disconnect()}catch(e){}R.conn=null;R.gen++;R.cl.forEach(r=>r.end());delete RT[id]}
 const body=(q,f)=>{let b='';q.on('data',c=>{b+=c;if(b.length>1e6){b='';q.destroy()}});q.on('end',()=>{let j={};try{j=JSON.parse(b)||{}}catch(e){}f(j)})};
 const page=(r,f,s)=>fs.readFile(path.join(__dirname,f),(e,d)=>{r.writeHead(e?404:200,{'content-type':'text/html; charset=utf-8'});
  if(e||!s)return r.end(d);
@@ -96,6 +97,29 @@ function serve(){
  setInterval(()=>Object.values(RT).forEach(R=>R.cl.forEach(r=>r.write(': ping\n\n'))),25000);
 }
 
+// Надсилання в чат TikTok (потрібні TT_SESSION і TT_IDC у Environment на Render)
+const SESS=process.env.TT_SESSION||'',IDC=process.env.TT_IDC||'';
+function sayRes(id,ok,m){const d='event: sayres\ndata: '+JSON.stringify({ok:ok,m:m})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
+async function outConn(R,tg){
+ R.out=R.out||{};let o=R.out[tg];
+ if(!o){
+  if(Object.keys(R.out).length>=3)throw new Error('забагато чужих ефірів одночасно');
+  const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
+  const c=new C(tg,{signApiKey:process.env.EULER_KEY||undefined,sessionId:SESS,ttTargetIdc:IDC||undefined});
+  await c.connect();o=R.out[tg]={c:c};c.on('disconnected',()=>{if(R.out&&R.out[tg]&&R.out[tg].c===c){clearTimeout(R.out[tg].tm);delete R.out[tg]}})}
+ clearTimeout(o.tm);o.tm=setTimeout(()=>{try{o.c.disconnect()}catch(e){}if(R.out)delete R.out[tg]},120000);return o.c}
+async function say(id,x){
+ const R=rt(id),S=S_(id),text=String(x&&x.t||'').trim().slice(0,150),tg=String(x&&x.to||'').replace('@','').trim();
+ if(!text)return;
+ if(!SESS)return sayRes(id,0,'Не задано TT_SESSION у Render (Environment).');
+ const now=Date.now();if(now-(R.sayT||0)<3000)return sayRes(id,0,'Занадто часто, зачекайте кілька секунд.');R.sayT=now;
+ try{
+  let c;
+  if(!tg||tg.toLowerCase()===String(S.tt||'').toLowerCase()){c=R.conn;if(!c||R.st!=='live')return sayRes(id,0,'Ваш ефір не підключено.')}
+  else c=await outConn(R,tg);
+  await c.sendMessage(text);sayRes(id,1,'Надіслано.')
+ }catch(e){sayRes(id,0,'Помилка: '+String(e&&e.message||e).slice(0,140))}}
+
 // TikTok: чат ефіру, повідомлення "1".."10" = оцінка
 function startTT(id){
  const R=rt(id),S=S_(id);clearTimeout(R.tmr);
@@ -103,7 +127,7 @@ function startTT(id){
  if(!S.tt){R.st='off';return}
  try{
   const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
-  const c=R.conn=new C(S.tt,{signApiKey:process.env.EULER_KEY||undefined});R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
+  const c=R.conn=new C(S.tt,{signApiKey:process.env.EULER_KEY||undefined,sessionId:SESS||undefined,ttTargetIdc:IDC||undefined});R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
   const again=()=>{if(R.conn!==c)return;R.conn=null;R.st='off';push(id)};
   c.on('chat',d=>{const t=String(d.comment||'').trim(),m=t.match(/^(10|[1-9])$/),u=d.uniqueId||(d.user&&d.user.uniqueId);if(m)vote(id,u,+m[1],d.nickname||(d.user&&d.user.nickname)||u,avUrl(d));else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
   c.on('disconnected',again);
