@@ -309,7 +309,7 @@ $('ov').onclick=function(){ovOn=!ovOn;vis()};
 var fbOn=false,fbF=null;
 function fbMode(){
   if(fbOn&&ROOM&&!fbF){fbF=document.createElement('iframe');fbF.id='fb';fbF.src='/football?room='+encodeURIComponent(ROOM)+'&key='+encodeURIComponent(KEY);$('hud').parentNode.insertBefore(fbF,$('hud'))}
-  if(fbF)fbF.classList.toggle('hide',!fbOn);
+  if(fbF&&!fbOn){fbF.remove();fbF=null}
   $('fbb').classList.toggle('act',fbOn);
   $('fbb').title=fbOn?'Повернутись до пісень':'Футбол';
   ['openq','ov','chb'].forEach(function(n){$(n).classList.toggle('hide',fbOn)});
