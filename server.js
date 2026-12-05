@@ -85,9 +85,9 @@ function serve(){
   if(P[1]==='football')return page(r,'football.html');
   if(P[1]==='admin')return page(r,'admin.html','/admin');
   if(P[1]==='r'){
-   const id=P[2],o=DB.rooms[id];if(!o||!ok(o.key))return no(403);
+   const id=P[2],o=DB.rooms[id];if(!o||!ok(o.key)){console.log('403 /r/'+id+'/'+(P[3]||'')+(o?' (невірний ключ)':' (кімнати немає)'));return no(403)}
    if(P[3]==='events'){
-    const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
+    console.log('SSE['+id+'] відкрито');const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
     r.write('data: '+view(id)+'\n\n');r.write('event: chatinit\ndata: '+JSON.stringify(R.chat)+'\n\n');R.cl.add(r);q.on('close',()=>R.cl.delete(r));return}
    if(P[3]==='audio'){
     const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
@@ -98,7 +98,7 @@ function serve(){
       h['content-range']=`bytes ${a}-${e}/${T}`;h['content-length']=e-a+1;r.writeHead(206,h);return r.end(b.subarray(a,e+1))}
      h['content-length']=T;r.writeHead(200,h);r.end(b);
     }catch(e){try{no(502)}catch(e2){}}})()}
-   if(P[3]==='api'&&q.method==='POST')return body(q,j=>{if(Object.hasOwn(act,j.a)&&DB.rooms[id])act[j.a](id,j.x);r.end('ok')});
+   if(P[3]==='api'&&q.method==='POST')return body(q,j=>{console.log('API['+id+'] '+j.a+(j.a==='tt'?' '+j.x:''));if(Object.hasOwn(act,j.a)&&DB.rooms[id])act[j.a](id,j.x);r.end('ok')});
    return no(404)}
   page(r,'index.html',u.pathname)
  }).listen(PORT,()=>{console.log('Сервер запущено, порт '+PORT);if(!ADMIN)console.log('ADMIN_KEY не задано: адмінка вимкнена');if(!UU)console.log('Upstash не підключено: дані зникнуть після перезапуску')});
@@ -137,11 +137,14 @@ function startTT(id){
   const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
   const c=R.conn=new C(S.tt,{signApiKey:process.env.EULER_KEY||undefined,sessionId:SESS||undefined,ttTargetIdc:IDC||undefined});R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
   const again=()=>{if(R.conn!==c)return;R.conn=null;R.st='off';push(id)};
-  c.on('chat',d=>{console.log('CHAT['+id+'] keys='+Object.keys(d).join(',')+' comment='+JSON.stringify(d.comment)+' content='+JSON.stringify(d.content)+' user='+(uid(d)));const t=String(d.comment||d.content||'').trim(),m=t.match(/^(10|[1-9])$/),u=uid(d);if(u&&t)ev(id,'say',{u:String(u).slice(0,30),n:String(d.nickname||(d.user&&d.user.nickname)||u).slice(0,30),a:avUrl(d),t:t.slice(0,60)});if(m)vote(id,u,+m[1],d.nickname||(d.user&&d.user.nickname)||u,avUrl(d));else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
-  c.on('like',d=>{console.log('LIKE['+id+'] likeCount='+d.likeCount+' count='+d.count+' total='+(d.totalLikeCount||d.total)+' ukeys='+(d.user?Object.keys(d.user).join(','):'-')+' uid='+uid(d));const u=uid(d);if(u)likeEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,d.likeCount||d.count,avUrl(d))});
-  c.on('gift',d=>{console.log('GIFT['+id+'] keys='+Object.keys(d).join(',')+' repeatCount='+d.repeatCount+' repeatEnd='+d.repeatEnd+' details='+JSON.stringify(d.giftDetails||d.gift||null).slice(0,200)+' uid='+uid(d));const gt=(d.giftDetails&&d.giftDetails.giftType)!=null?d.giftDetails.giftType:d.giftType;if(gt===1&&!d.repeatEnd)return;const u=uid(d);if(!u)return;const one=d.diamondCount!=null?d.diamondCount:(d.giftDetails&&d.giftDetails.diamondCount)||1;giftEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,avUrl(d),one*(d.repeatCount||1))});
+  const EV=T.WebcastEvent||{},seen={},oe=c.emit;c.emit=function(n,a){const k=n==='decodedData'?n+':'+a:n;if(typeof n==='string'&&n!=='rawData'&&!seen[k]){seen[k]=1;console.log('EVT['+id+'] '+k)}return oe.apply(this,arguments)};
+  c.on(EV.CHAT||'chat',d=>{console.log('CHAT['+id+'] keys='+Object.keys(d).join(',')+' comment='+JSON.stringify(d.comment)+' content='+JSON.stringify(d.content)+' user='+(uid(d)));const t=String(d.comment||d.content||'').trim(),m=t.match(/^(10|[1-9])$/),u=uid(d);if(u&&t)ev(id,'say',{u:String(u).slice(0,30),n:String(d.nickname||(d.user&&d.user.nickname)||u).slice(0,30),a:avUrl(d),t:t.slice(0,60)});if(m)vote(id,u,+m[1],d.nickname||(d.user&&d.user.nickname)||u,avUrl(d));else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
+  c.on(EV.LIKE||'like',d=>{console.log('LIKE['+id+'] likeCount='+d.likeCount+' count='+d.count+' total='+(d.totalLikeCount||d.total)+' ukeys='+(d.user?Object.keys(d.user).join(','):'-')+' uid='+uid(d));const u=uid(d);if(u)likeEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,d.likeCount||d.count,avUrl(d))});
+  c.on(EV.GIFT||'gift',d=>{console.log('GIFT['+id+'] keys='+Object.keys(d).join(',')+' repeatCount='+d.repeatCount+' repeatEnd='+d.repeatEnd+' details='+JSON.stringify(d.giftDetails||d.gift||null).slice(0,200)+' uid='+uid(d));const gt=(d.giftDetails&&d.giftDetails.giftType)!=null?d.giftDetails.giftType:d.giftType;if(gt===1&&!d.repeatEnd)return;const u=uid(d);if(!u)return;const one=d.diamondCount!=null?d.diamondCount:(d.giftDetails&&d.giftDetails.diamondCount)||1;giftEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,avUrl(d),one*(d.repeatCount||1))});
   c.on('disconnected',again);
-  c.connect().then(()=>{if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
+  c.on('connected',s=>console.log('TT connected['+id+'] room='+(s&&s.roomId)));
+  c.on('error',e=>console.log('TT error['+id+']',e&&e.message||e));
+  c.connect().then(()=>{console.log('TT connect OK['+id+']');if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
  }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='off';push(id)}
 }
 // Telegram: бот питає назву, виконавця і трек; кожній кімнаті потрібен свій бот
@@ -171,5 +174,5 @@ function startTG(id){
 }
 (async()=>{
  for(;;){try{await load();break}catch(e){console.log('Сховище недоступне, повтор…');await new Promise(r=>setTimeout(r,3000))}}
- serve();Object.keys(DB.rooms).forEach(id=>{startTG(id)});
+ serve();Object.keys(DB.rooms).forEach(id=>{startTG(id);startTT(id)});
 })();
