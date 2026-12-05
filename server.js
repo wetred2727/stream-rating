@@ -141,7 +141,9 @@ function startTT(id){
   c.on('like',d=>{console.log('LIKE['+id+'] likeCount='+d.likeCount+' count='+d.count+' total='+(d.totalLikeCount||d.total)+' ukeys='+(d.user?Object.keys(d.user).join(','):'-')+' uid='+uid(d));const u=uid(d);if(u)likeEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,d.likeCount||d.count,avUrl(d))});
   c.on('gift',d=>{console.log('GIFT['+id+'] keys='+Object.keys(d).join(',')+' repeatCount='+d.repeatCount+' repeatEnd='+d.repeatEnd+' details='+JSON.stringify(d.giftDetails||d.gift||null).slice(0,200)+' uid='+uid(d));const gt=(d.giftDetails&&d.giftDetails.giftType)!=null?d.giftDetails.giftType:d.giftType;if(gt===1&&!d.repeatEnd)return;const u=uid(d);if(!u)return;const one=d.diamondCount!=null?d.diamondCount:(d.giftDetails&&d.giftDetails.diamondCount)||1;giftEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,avUrl(d),one*(d.repeatCount||1))});
   c.on('disconnected',again);
-  c.connect().then(()=>{if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
+  c.on('connected',s=>console.log('TT connected['+id+'] room='+(s&&s.roomId)));
+  c.on('error',e=>console.log('TT error['+id+']',e&&e.message||e));
+  c.connect().then(()=>{console.log('TT connect OK['+id+']');if(R.conn===c){R.st='live';push(id)}}).catch(e=>{console.log('TikTok помилка:',e&&e.message||e);again()});
  }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='off';push(id)}
 }
 // Telegram: бот питає назву, виконавця і трек; кожній кімнаті потрібен свій бот
@@ -171,5 +173,5 @@ function startTG(id){
 }
 (async()=>{
  for(;;){try{await load();break}catch(e){console.log('Сховище недоступне, повтор…');await new Promise(r=>setTimeout(r,3000))}}
- serve();Object.keys(DB.rooms).forEach(id=>{startTG(id)});
+ serve();Object.keys(DB.rooms).forEach(id=>{startTG(id);startTT(id)});
 })();
