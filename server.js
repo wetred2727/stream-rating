@@ -85,9 +85,9 @@ function serve(){
   if(P[1]==='football')return page(r,'football.html');
   if(P[1]==='admin')return page(r,'admin.html','/admin');
   if(P[1]==='r'){
-   const id=P[2],o=DB.rooms[id];if(!o||!ok(o.key))return no(403);
+   const id=P[2],o=DB.rooms[id];if(!o||!ok(o.key)){console.log('403 /r/'+id+'/'+(P[3]||'')+(o?' (невірний ключ)':' (кімнати немає)'));return no(403)}
    if(P[3]==='events'){
-    const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
+    console.log('SSE['+id+'] відкрито');const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
     r.write('data: '+view(id)+'\n\n');r.write('event: chatinit\ndata: '+JSON.stringify(R.chat)+'\n\n');R.cl.add(r);q.on('close',()=>R.cl.delete(r));return}
    if(P[3]==='audio'){
     const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
@@ -98,7 +98,7 @@ function serve(){
       h['content-range']=`bytes ${a}-${e}/${T}`;h['content-length']=e-a+1;r.writeHead(206,h);return r.end(b.subarray(a,e+1))}
      h['content-length']=T;r.writeHead(200,h);r.end(b);
     }catch(e){try{no(502)}catch(e2){}}})()}
-   if(P[3]==='api'&&q.method==='POST')return body(q,j=>{if(Object.hasOwn(act,j.a)&&DB.rooms[id])act[j.a](id,j.x);r.end('ok')});
+   if(P[3]==='api'&&q.method==='POST')return body(q,j=>{console.log('API['+id+'] '+j.a+(j.a==='tt'?' '+j.x:''));if(Object.hasOwn(act,j.a)&&DB.rooms[id])act[j.a](id,j.x);r.end('ok')});
    return no(404)}
   page(r,'index.html',u.pathname)
  }).listen(PORT,()=>{console.log('Сервер запущено, порт '+PORT);if(!ADMIN)console.log('ADMIN_KEY не задано: адмінка вимкнена');if(!UU)console.log('Upstash не підключено: дані зникнуть після перезапуску')});
