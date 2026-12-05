@@ -319,7 +319,7 @@ $('fbb').onclick=function(){api('mode',fbOn?'':'fb')};
 $('chb').onclick=function(){chOn=!chOn;try{localStorage.setItem('chat',chOn?'1':'0')}catch(e){}vis()};
 $('ttb').onclick=function(){api('tt',$('tt').value)};
 $('tgb').onclick=function(){api('tg',$('tg').value);$('tg').value=''};
-var T={off:'⚪ Не підключено. Введіть нік і натисніть «Підключити».',connecting:'🟡 Підключаюсь…',live:'🟢 Підключено, оцінки з чату йдуть.',wait:'🟡 Чекаємо початку ефіру, підключиться саме.'};
+var T={off:'⚪ Не підключено. Введіть нік і натисніть «Підключити».',connecting:'🟡 Підключаюсь…',live:'🟢 Підключено, оцінки з чату йдуть.',wait:'🟡 Підключено до ефіру, чекаю повідомлень з чату…',nolive:'⚪ Не в ефірі. Користувач зараз не веде прямий ефір.',ended:'🔴 Ефір завершився.'};
 var G={off:'⚪ Бота не підключено. Вставте токен і натисніть «Зберегти». Порожнє поле вимкне бота.',wait:'🟡 Перевіряю токен…',bad:'🔴 Токен не підійшов. У @BotFather: /mybots → ваш бот → API Token.'};
 var au=null,pid=null,AUTO=false,AUTO_DELAY=8000,atm=null;
 try{AUTO=localStorage.getItem('auto')==='1'}catch(e){}
