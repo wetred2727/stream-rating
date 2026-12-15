@@ -25,6 +25,24 @@ async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);
  const j=await(await fetch(`https://api.telegram.org/bot${tok}/getFile?file_id=${fid}`)).json();if(!j.ok)throw 0;
  const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
  const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>6)AC.delete(AC.keys().next().value);return b}
+
+// Озвучка чату: Edge TTS (укр. голоси). Без API-ключів, mp3 віддається браузеру й кешується.
+const VOICES={ostap:'uk-UA-OstapNeural',polina:'uk-UA-PolinaNeural'};
+const TC=new Map();let tBusy=0;const tWait=[];
+const ttsClean=t=>String(t||'').replace(/https?:\/\/\S+|www\.\S+/gi,' ').replace(/[<>&"'`]/g,' ').replace(/[^\p{L}\p{N}\s.,!?:;()\-–—…]/gu,' ').replace(/([.,!?\-])\1{2,}/g,'$1$1').replace(/(.)\1{4,}/gu,'$1$1$1').replace(/\s+/g,' ').trim().slice(0,140);
+function ttsSlot(){return new Promise(res=>{if(tBusy<2){tBusy++;res()}else tWait.push(res)})}
+function ttsFree(){const n=tWait.shift();if(n)n();else tBusy--}
+async function ttsMake(text,voice){
+ const k=voice+'|'+text;if(TC.has(k)){const b=TC.get(k);TC.delete(k);TC.set(k,b);return b}
+ await ttsSlot();let tts;
+ try{
+  const M=require('msedge-tts');tts=new M.MsEdgeTTS({connectionTimeoutMs:8000,synthesisTimeoutMs:15000});
+  await tts.setMetadata(VOICES[voice],M.OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  const {audioStream}=tts.toStream(text,{rate:'+5%'}),ch=[];
+  await new Promise((ok,bad)=>{audioStream.on('data',d=>ch.push(d));audioStream.on('end',ok);audioStream.on('error',bad);audioStream.on('close',ok)});
+  const b=Buffer.concat(ch);if(b.length<500)throw new Error('порожнє аудіо');
+  TC.set(k,b);while(TC.size>80)TC.delete(TC.keys().next().value);return b
+ }finally{try{tts&&tts.close()}catch(e){}ttsFree()}}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
 const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v),h:x.h||0})),fb:S.mode==='fb'?1:0})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
@@ -89,6 +107,11 @@ function serve(){
    if(P[3]==='events'){
     console.log('SSE['+id+'] відкрито');const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
     r.write('data: '+view(id)+'\n\n');r.write('event: chatinit\ndata: '+JSON.stringify(R.chat)+'\n\n');R.cl.add(r);q.on('close',()=>R.cl.delete(r));return}
+   if(P[3]==='tts'){
+    const text=ttsClean(u.searchParams.get('t')),v=Object.hasOwn(VOICES,u.searchParams.get('v'))?u.searchParams.get('v'):'ostap';
+    if(!text)return no(204);
+    return(async()=>{try{const b=await ttsMake(text,v);r.writeHead(200,{'content-type':'audio/mpeg','content-length':b.length,'cache-control':'private, max-age=86400'});r.end(b)}
+     catch(e){console.log('TTS['+id+'] помилка: '+String(e&&e.message||e).slice(0,160));try{no(502)}catch(e2){}}})()}
    if(P[3]==='audio'){
     const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
     return(async()=>{try{
