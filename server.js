@@ -164,28 +164,30 @@ async function embedA(u){let e=embed(u);if(e||!u)return e;
  try{if(/^https?:\/\/(vm|vt|www)\.tiktok\.com\/(t\/)?[\w-]+\/?$/i.test(u)){const r=await fetch(u,{redirect:'manual',headers:{'user-agent':'Mozilla/5.0'}});const l=r.headers.get('location');if(l)return embed(l)}}catch(e){}
  return ''}
 const TG_LIM=(+process.env.TG_LIMIT_MIN||30)*60000;
-async function tgSend(tok,chat,text){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text})})}catch(e){}}
+const BTN='🎵 Надіслати трек',KB={keyboard:[[{text:BTN}]],resize_keyboard:true},hx=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function tgSend(tok,chat,text,kb){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text,parse_mode:'HTML',disable_web_page_preview:true,reply_markup:kb||undefined})})}catch(e){}}
 function startTG(id){
  const R=rt(id),my=++R.gen,tok=S_(id).tg;R.tgs=tok?'wait':'off';R.tgu='';if(!tok){push(id);return}let off=0;
  (async function loop(){
   try{const j=await(await fetch(`https://api.telegram.org/bot${tok}/getMe`)).json();if(my!==R.gen)return;
-   if(!j.ok){R.tgs='bad';push(id);return}R.tgs='ok';R.tgu=j.result.username||'';push(id)}catch(e){}
+   if(!j.ok){R.tgs='bad';push(id);return}R.tgs='ok';R.tgu=j.result.username||'';push(id);fetch(`https://api.telegram.org/bot${tok}/setMyCommands`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({commands:[{command:'start',description:'🎵 Надіслати трек'},{command:'cancel',description:'❌ Скасувати'}]})}).catch(()=>{})}catch(e){}
   while(my===R.gen){
    try{
     const r=await(await fetch(`https://api.telegram.org/bot${tok}/getUpdates?timeout=25&offset=${off}`)).json();
     for(const u of r.result||[]){
      off=u.update_id+1;const m=u.message;if(!m||m.chat.type!=='private')continue;
-     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid],fr=m.from&&m.from.id,LS=S_(id),L=LS.lim=LS.lim||{},w=TG_LIM-(Date.now()-(L[fr]||0));
-     if(fr&&w>0&&(!d||t==='/start')){delete R.dlg[cid];await tgSend(tok,cid,'Надсилати трек можна раз на '+Math.round(TG_LIM/60000)+' хв. Зачекайте ще '+Math.ceil(w/60000)+' хв.');continue}
-     if(!d||t==='/start'){R.dlg[cid]={step:'title'};await tgSend(tok,cid,'Назва треку');continue}
-     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,cid,'Виконавець');continue}
-     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,cid,'Сам трек: аудіо, відео або посилання (YouTube, TikTok, SoundCloud, Apple Music, Deezer, Vimeo)');continue}
+     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid],fr=m.from&&m.from.id,LS=S_(id),L=LS.lim=LS.lim||{},w=TG_LIM-(Date.now()-(L[fr]||0)),go_=t==='/start'||t===BTN;
+     if(t==='/cancel'){delete R.dlg[cid];await tgSend(tok,cid,'❌ Скасовано.\nЩоб почати знову, натисніть кнопку «'+BTN+'».',KB);continue}
+     if(fr&&w>0&&(!d||go_)){delete R.dlg[cid];await tgSend(tok,cid,'⏳ <b>Трохи зачекайте</b>\n\nТреки можна надсилати раз на '+Math.round(TG_LIM/60000)+' хв.\nНаступну спробу можна зробити через <b>'+Math.ceil(w/60000)+' хв</b>.',KB);continue}
+     if(!d||go_){R.dlg[cid]={step:'title'};await tgSend(tok,cid,'🎶 <b>Привіт! Це бот для оцінки пісень у прямому ефірі.</b>\n\nЯк надіслати трек — 3 прості кроки:\n1️⃣ Назва треку\n2️⃣ Виконавець\n3️⃣ Аудіо, відео або посилання (YouTube, TikTok, SoundCloud…)\n\n⏱ Надсилати можна раз на '+Math.round(TG_LIM/60000)+' хв. Скасувати: /cancel\n\n━━━━━━━━━━\n<b>Крок 1 з 3</b> · 🎵 Напишіть <b>назву треку</b>',{remove_keyboard:true});continue}
+     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,cid,'✅ Назва: <b>'+hx(d.title)+'</b>\n\n<b>Крок 2 з 3</b> · 🎤 Напишіть <b>виконавця</b>');continue}
+     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,cid,'✅ Виконавець: <b>'+hx(d.artist)+'</b>\n\n<b>Крок 3 з 3</b> · 🎧 Надішліть <b>аудіо</b>, <b>відео</b> (до 20 МБ) або <b>посилання</b>:\nYouTube, TikTok, SoundCloud, Apple Music, Deezer, Vimeo');continue}
      const a=m.audio||(m.document&&/^(audio|video)\//.test(m.document.mime_type||'')?m.document:null)||m.voice||m.video||m.video_note,em=a?'':await embedA((t.match(/https?:\/\/\S+/)||[])[0]||'');
-     if(!a&&!em){await tgSend(tok,cid,'Потрібен аудіо/відеофайл або посилання (YouTube, TikTok…). Спробуйте ще раз.');continue}
-     if(a&&a.file_size>20e6){await tgSend(tok,cid,'Файл більший за 20 МБ — Telegram не дає боту його забрати. Надішліть менший файл або посилання.');continue}
+     if(!a&&!em){await tgSend(tok,cid,'🤔 Не бачу файлу чи посилання.\nНадішліть <b>аудіо</b>, <b>відео</b> або посилання (YouTube, TikTok, SoundCloud…).\nСкасувати: /cancel');continue}
+     if(a&&a.file_size>20e6){await tgSend(tok,cid,'📦 Файл більший за 20 МБ — Telegram не дає боту його забрати.\nНадішліть менший файл або посилання на YouTube/TikTok.');continue}
      const isV=!!a&&(!!m.video||!!m.video_note||/^video\//.test(a.mime_type||''));
      addSong(id,d.artist+' – '+d.title,a?{fid:a.file_id,mime:a.mime_type||(isV?'video/mp4':''),v:isV}:{e:em});delete R.dlg[cid];if(fr){const n=Date.now();L[fr]=n;for(const k in L)if(n-L[k]>TG_LIM)delete L[k]}
-     await tgSend(tok,cid,'Прийнято ✅ Ваш трек у черзі. Щоб надіслати ще один, натисніть /start');
+     await tgSend(tok,cid,'🎉 <b>Прийнято!</b>\n\n🎵 '+hx(d.artist+' – '+d.title)+'\n📍 Місце в черзі: <b>'+(S_(id).p.filter(p=>!p.h).length)+'</b>\n\nДивіться ефір — оцінки глядачів з’являться на екрані 🔥\n⏱ Наступний трек можна надіслати через '+Math.round(TG_LIM/60000)+' хв.',KB);
     }
    }catch(e){await new Promise(r=>setTimeout(r,5000))}
   }
