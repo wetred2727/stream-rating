@@ -169,15 +169,18 @@ async function embedA(u){let e=embed(u);if(e||!u)return e;
  return ''}
 const VIP=['viclick'];
 const TG_LIM=(+process.env.TG_LIMIT_MIN||30)*60000;
-function metaOf(u){return(async()=>{let ar='';try{
- if(/^https?:\/\/(vm|vt)\.tiktok\.com\//i.test(u)||/tiktok\.com\/t\//i.test(u)){const r0=await fetch(u,{redirect:'manual',headers:{'user-agent':'Mozilla/5.0'}});const l=r0.headers.get('location');console.log('META redirect',r0.status,String(l).slice(0,120));if(l)u=l.split('?')[0]}
- ar=((u.match(/tiktok\.com\/(@[\w.]+)/)||[])[1])||'';
- const q=/tiktok\.com/i.test(u)?'https://www.tiktok.com/oembed?url=':/youtu/i.test(u)?'https://www.youtube.com/oembed?format=json&url=':'';if(!q)return null;
- const r=await fetch(q+encodeURIComponent(u),{signal:AbortSignal.timeout(5000),headers:{'user-agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'}});
- const j=await r.json().catch(()=>null);console.log('META oembed',r.status,j?Object.keys(j).join(','):'no-json');
- if(j&&j.title)return{title:String(j.title).trim().slice(0,60),artist:String(j.author_name||(j.author_unique_id?'@'+j.author_unique_id:'')||ar).trim().slice(0,60)};
-}catch(e){console.log('META помилка',String(e&&e.message||e).slice(0,100))}
-return ar?{artist:ar}:null})()}
+function metaOf(u){return(async()=>{
+ const UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',un=x=>{try{return JSON.parse('"'+x+'"')}catch(e){return x}};
+ try{
+  if(/^https?:\/\/(vm|vt)\.tiktok\.com\//i.test(u)||/tiktok\.com\/t\//i.test(u)){const r0=await fetch(u,{redirect:'manual',headers:{'user-agent':UA}});const l=r0.headers.get('location');console.log('META redirect',r0.status,String(l).slice(0,120));if(l)u=l.split('?')[0]}
+  const tk=/tiktok\.com/i.test(u),q=tk?'https://www.tiktok.com/oembed?url=':/youtu/i.test(u)?'https://www.youtube.com/oembed?format=json&url=':'';if(!q)return null;
+  try{const r=await fetch(q+encodeURIComponent(u),{signal:AbortSignal.timeout(5000),headers:{'user-agent':UA}});const j=await r.json().catch(()=>null);console.log('META oembed',r.status,j?Object.keys(j).join(','):'no-json');
+   if(j&&j.title)return{title:String(j.title).trim().slice(0,60),artist:String(j.author_name||'').trim().slice(0,60)}}catch(e){console.log('META oembed помилка',String(e&&e.message||e).slice(0,80))}
+  if(tk){const p=await fetch(u,{signal:AbortSignal.timeout(6000),headers:{'user-agent':UA,'accept-language':'en-US,en;q=0.9'}});const h=await p.text();
+   const nn=(h.match(/"nickname":"((?:[^"\\]|\\.)*)"/)||[])[1],ds=(h.match(/"desc":"((?:[^"\\]|\\.)*)"/)||[])[1];console.log('META page',p.status,!!nn,!!ds);
+   if(nn)return{title:ds?un(ds).trim().slice(0,60):'',artist:un(nn).trim().slice(0,60)}}
+ }catch(e){console.log('META помилка',String(e&&e.message||e).slice(0,100))}
+ return null})()}
 const BTN='🎵 Надіслати трек',KB={keyboard:[[{text:BTN}]],resize_keyboard:true},hx=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 async function tgSend(tok,chat,text,kb){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text,parse_mode:'HTML',disable_web_page_preview:true,reply_markup:kb||undefined})})}catch(e){}}
 function startTG(id){
