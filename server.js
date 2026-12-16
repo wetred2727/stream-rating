@@ -26,7 +26,7 @@ async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);
  const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
  const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>3)AC.delete(AC.keys().next().value);return b}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id),NW=Date.now(),LM_=S.nolim?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',u:x.by?1:0,k:(x.by&&LM_&&S.lim&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0})),fb:S.mode==='fb'?1:0})};
+const view=id=>{const S=S_(id),NW=Date.now(),LM_=S.nolim?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',u:x.by?1:0,k:(x.by&&LM_&&S.lim&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0})),vip:S.vip||[],fb:S.mode==='fb'?1:0})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 // перехід на інший трек: попередній автоматично стає «прослуханим»
@@ -50,6 +50,7 @@ const act={
  tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)},
  say:(id,x)=>{say(id,x)},
  unlim:(id,x)=>{const S=S_(id),t=S.p.find(p=>p.id===x);if(t&&t.by&&S.lim){delete S.lim[t.by];push(id);if(S.tg&&t.cid)tgSend(S.tg,t.cid,'🔓 Ведучий зняв ліміт — можете надіслати ще один трек. Натисніть «'+BTN+'».',KB)}},
+ vip:(id,x)=>{const n=String(x||'').replace('@','').trim().toLowerCase().slice(0,40);if(!n)return;const S=S_(id),v=S.vip=S.vip||[],i=v.indexOf(n);if(i<0)v.push(n);else v.splice(i,1);push(id)},
  mode:(id,x)=>{S_(id).mode=x==='fb'?'fb':'';push(id)},
  like:(id,x)=>likeEv(id,'test','Test',+x||1),
  gift:(id,x)=>giftEv(id,'test','Test','',+x||1)
@@ -166,6 +167,7 @@ function embed(u){let x,m;try{x=new URL(u)}catch(e){return ''}
 async function embedA(u){let e=embed(u);if(e||!u)return e;
  try{if(/^https?:\/\/(vm|vt|www)\.tiktok\.com\/(t\/)?[\w-]+\/?$/i.test(u)){const r=await fetch(u,{redirect:'manual',headers:{'user-agent':'Mozilla/5.0'}});const l=r.headers.get('location');if(l)return embed(l)}}catch(e){}
  return ''}
+const VIP=['viclick'];
 const TG_LIM=(+process.env.TG_LIMIT_MIN||30)*60000;
 const BTN='🎵 Надіслати трек',KB={keyboard:[[{text:BTN}]],resize_keyboard:true},hx=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 async function tgSend(tok,chat,text,kb){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text,parse_mode:'HTML',disable_web_page_preview:true,reply_markup:kb||undefined})})}catch(e){}}
@@ -179,7 +181,7 @@ function startTG(id){
     const r=await(await fetch(`https://api.telegram.org/bot${tok}/getUpdates?timeout=25&offset=${off}`)).json();
     for(const u of r.result||[]){
      off=u.update_id+1;const m=u.message;if(!m||m.chat.type!=='private')continue;
-     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid],fr=m.from&&m.from.id,LS=S_(id),L=LS.lim=LS.lim||{},LM=LS.nolim?0:TG_LIM,w=LM-(Date.now()-(L[fr]||0)),go_=t==='/start'||t===BTN;
+     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid],fr=m.from&&m.from.id,LS=S_(id),L=LS.lim=LS.lim||{},LM=(LS.nolim||VIP.includes(String(m.from&&m.from.username||'').toLowerCase()))?0:TG_LIM,w=LM-(Date.now()-(L[fr]||0)),go_=t==='/start'||t===BTN;
      if(t==='/cancel'){delete R.dlg[cid];await tgSend(tok,cid,'❌ Скасовано.\nЩоб почати знову, натисніть кнопку «'+BTN+'».',KB);continue}
      if(fr&&w>0&&(!d||go_)){delete R.dlg[cid];await tgSend(tok,cid,'⏳ <b>Трохи зачекайте</b>\n\nТреки можна надсилати раз на '+Math.round(TG_LIM/60000)+' хв.\nНаступну спробу можна зробити через <b>'+Math.ceil(w/60000)+' хв</b>.',KB);continue}
      if(!d||go_){R.dlg[cid]={step:'title'};await tgSend(tok,cid,'🎶 <b>Привіт! Це бот для оцінки пісень у прямому ефірі.</b>\n\nЯк надіслати трек — 3 прості кроки:\n1️⃣ Назва треку\n2️⃣ Виконавець\n3️⃣ Аудіо, відео або посилання (YouTube, TikTok, SoundCloud…)\n\n'+(LM?'⏱ Надсилати можна раз на '+Math.round(LM/60000)+' хв. ':'')+'Скасувати: /cancel\n\nПочнімо з першого кроку 👇',{remove_keyboard:true});await tgSend(tok,cid,'👉 <b>Крок 1 з 3</b>\n\n🎵 Напишіть <b>назву треку</b> (текстом)');continue}
