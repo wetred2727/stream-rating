@@ -24,32 +24,14 @@ const AC=new Map();
 async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);AC.set(fid,b);return b}
  const j=await(await fetch(`https://api.telegram.org/bot${tok}/getFile?file_id=${fid}`)).json();if(!j.ok)throw 0;
  const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
- const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>6)AC.delete(AC.keys().next().value);return b}
-
-// Озвучка чату: Edge TTS (укр. голоси). Без API-ключів, mp3 віддається браузеру й кешується.
-const VOICES={ostap:'uk-UA-OstapNeural',polina:'uk-UA-PolinaNeural'};
-const TC=new Map();let tBusy=0;const tWait=[];
-const ttsClean=t=>String(t||'').replace(/https?:\/\/\S+|www\.\S+/gi,' ').replace(/[<>&"'`]/g,' ').replace(/[^\p{L}\p{N}\s.,!?:;()\-–—…]/gu,' ').replace(/([.,!?\-])\1{2,}/g,'$1$1').replace(/(.)\1{4,}/gu,'$1$1$1').replace(/\s+/g,' ').trim().slice(0,140);
-function ttsSlot(){return new Promise(res=>{if(tBusy<2){tBusy++;res()}else tWait.push(res)})}
-function ttsFree(){const n=tWait.shift();if(n)n();else tBusy--}
-async function ttsMake(text,voice){
- const k=voice+'|'+text;if(TC.has(k)){const b=TC.get(k);TC.delete(k);TC.set(k,b);return b}
- await ttsSlot();let tts;
- try{
-  const M=require('msedge-tts');tts=new M.MsEdgeTTS({connectionTimeoutMs:8000,synthesisTimeoutMs:15000});
-  await tts.setMetadata(VOICES[voice],M.OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-  const {audioStream}=tts.toStream(text,{rate:'+5%'}),ch=[];
-  await new Promise((ok,bad)=>{audioStream.on('data',d=>ch.push(d));audioStream.on('end',ok);audioStream.on('error',bad);audioStream.on('close',ok)});
-  const b=Buffer.concat(ch);if(b.length<500)throw new Error('порожнє аудіо');
-  TC.set(k,b);while(TC.size>80)TC.delete(TC.keys().next().value);return b
- }finally{try{tts&&tts.close()}catch(e){}ttsFree()}}
+ const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>3)AC.delete(AC.keys().next().value);return b}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!x.fid,n:x.n,s:Object.values(x.v),h:x.h||0})),fb:S.mode==='fb'?1:0})};
+const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',n:x.n,s:Object.values(x.v),h:x.h||0})),fb:S.mode==='fb'?1:0})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 // перехід на інший трек: попередній автоматично стає «прослуханим»
 function go(S,i){if(S.cur!==i){const c=S.p[S.cur];if(c&&!c.h)c.h=Date.now()}S.cur=i}
-function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){o.fid=x.fid;o.mime=x.mime||''}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id)}
+function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){if(x.fid){o.fid=x.fid;o.mime=x.mime||'';if(x.v)o.v=1}if(x.e)o.e=x.e}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id)}
 const uid=d=>{const u=d.user||{};return String(d.uniqueId||u.uniqueId||u.displayId||u.idStr||u.id||'')};
 const avUrl=d=>{try{const u=d.user||{},p=u.profilePicture||{},c=[d.profilePictureUrl,u.profilePictureUrl,Array.isArray(p.url)?p.url[0]:p.url,Array.isArray(p.urls)?p.urls[0]:p.urls,u.avatarThumb&&(u.avatarThumb.urlList||[])[0],u.avatarMedium&&(u.avatarMedium.urlList||[])[0],u.avatarLarger&&(u.avatarLarger.urlList||[])[0]];return String(c.find(x=>typeof x==='string'&&/^https:\/\//.test(x))||'')}catch(e){return ''}};
 function vote(id,u,n,nm,av){const S=S_(id),c=S.p[S.cur];if(S.mode==='fb')return;if(c){const had=c.v[u]===10;c.v[u]=n;push(id);if(n===10&&!had&&nm){const d='event: ten\ndata: '+JSON.stringify({u:String(nm).slice(0,24),a:av||''})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}}}
@@ -107,11 +89,6 @@ function serve(){
    if(P[3]==='events'){
     console.log('SSE['+id+'] відкрито');const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
     r.write('data: '+view(id)+'\n\n');r.write('event: chatinit\ndata: '+JSON.stringify(R.chat)+'\n\n');R.cl.add(r);q.on('close',()=>R.cl.delete(r));return}
-   if(P[3]==='tts'){
-    const text=ttsClean(u.searchParams.get('t')),v=Object.hasOwn(VOICES,u.searchParams.get('v'))?u.searchParams.get('v'):'ostap';
-    if(!text)return no(204);
-    return(async()=>{try{const b=await ttsMake(text,v);r.writeHead(200,{'content-type':'audio/mpeg','content-length':b.length,'cache-control':'private, max-age=86400'});r.end(b)}
-     catch(e){console.log('TTS['+id+'] помилка: '+String(e&&e.message||e).slice(0,160));try{no(502)}catch(e2){}}})()}
    if(P[3]==='audio'){
     const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
     return(async()=>{try{
@@ -172,6 +149,21 @@ function startTT(id){
  }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='off';push(id)}
 }
 // Telegram: бот питає назву, виконавця і трек; кожній кімнаті потрібен свій бот
+function yt_(i){return 'https://www.youtube.com/embed/'+i+'?autoplay=1&playsinline=1&enablejsapi=1'}
+function embed(u){let x,m;try{x=new URL(u)}catch(e){return ''}
+ const H=x.hostname,h=H.replace(/^(www|m)\./,''),p=x.pathname,v=x.searchParams.get('v')||'';
+ if(H==='music.apple.com')return 'https://embed.music.apple.com'+p+x.search;
+ if(h==='youtu.be'&&(m=p.match(/^\/([\w-]{11})/)))return yt_(m[1]);
+ if(h==='music.youtube.com'||h==='youtube.com'){if(/^[\w-]{11}$/.test(v))return yt_(v);if(m=p.match(/^\/(shorts|embed|live)\/([\w-]{11})/))return yt_(m[2])+(m[1]==='shorts'?'&shorts=1':'')}
+ if(h.endsWith('tiktok.com')&&(m=p.match(/\/video\/(\d+)/)))return 'https://www.tiktok.com/player/v1/'+m[1]+'?autoplay=1&controls=1&rel=0&music_info=0&description=0';
+ if(h==='soundcloud.com')return 'https://w.soundcloud.com/player/?auto_play=true&url='+encodeURIComponent(u);
+ if(h==='vimeo.com'&&(m=p.match(/^\/(\d+)/)))return 'https://player.vimeo.com/video/'+m[1]+'?autoplay=1';
+ if(h==='deezer.com'&&(m=p.match(/(track|album|playlist)\/(\d+)/)))return 'https://widget.deezer.com/widget/dark/'+m[1]+'/'+m[2];
+ return ''}
+async function embedA(u){let e=embed(u);if(e||!u)return e;
+ try{if(/^https?:\/\/(vm|vt|www)\.tiktok\.com\/(t\/)?[\w-]+\/?$/i.test(u)){const r=await fetch(u,{redirect:'manual',headers:{'user-agent':'Mozilla/5.0'}});const l=r.headers.get('location');if(l)return embed(l)}}catch(e){}
+ return ''}
+const TG_LIM=(+process.env.TG_LIMIT_MIN||30)*60000;
 async function tgSend(tok,chat,text){try{await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:chat,text})})}catch(e){}}
 function startTG(id){
  const R=rt(id),my=++R.gen,tok=S_(id).tg;R.tgs=tok?'wait':'off';R.tgu='';if(!tok){push(id);return}let off=0;
@@ -183,13 +175,16 @@ function startTG(id){
     const r=await(await fetch(`https://api.telegram.org/bot${tok}/getUpdates?timeout=25&offset=${off}`)).json();
     for(const u of r.result||[]){
      off=u.update_id+1;const m=u.message;if(!m||m.chat.type!=='private')continue;
-     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid];
+     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid],fr=m.from&&m.from.id,LS=S_(id),L=LS.lim=LS.lim||{},w=TG_LIM-(Date.now()-(L[fr]||0));
+     if(fr&&w>0&&(!d||t==='/start')){delete R.dlg[cid];await tgSend(tok,cid,'Надсилати трек можна раз на '+Math.round(TG_LIM/60000)+' хв. Зачекайте ще '+Math.ceil(w/60000)+' хв.');continue}
      if(!d||t==='/start'){R.dlg[cid]={step:'title'};await tgSend(tok,cid,'Назва треку');continue}
      if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,cid,'Виконавець');continue}
-     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,cid,'Сам трек (надішліть аудіофайлом)');continue}
-     const a=m.audio||(m.document&&/^audio\//.test(m.document.mime_type||'')?m.document:null)||m.voice;
-     if(!a){await tgSend(tok,cid,'Потрібен аудіофайл. Надішліть трек ще раз.');continue}
-     addSong(id,d.artist+' – '+d.title,{fid:a.file_id,mime:a.mime_type});delete R.dlg[cid];
+     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,cid,'Сам трек: аудіо, відео або посилання (YouTube, TikTok, SoundCloud, Apple Music, Deezer, Vimeo)');continue}
+     const a=m.audio||(m.document&&/^(audio|video)\//.test(m.document.mime_type||'')?m.document:null)||m.voice||m.video||m.video_note,em=a?'':await embedA((t.match(/https?:\/\/\S+/)||[])[0]||'');
+     if(!a&&!em){await tgSend(tok,cid,'Потрібен аудіо/відеофайл або посилання (YouTube, TikTok…). Спробуйте ще раз.');continue}
+     if(a&&a.file_size>20e6){await tgSend(tok,cid,'Файл більший за 20 МБ — Telegram не дає боту його забрати. Надішліть менший файл або посилання.');continue}
+     const isV=!!a&&(!!m.video||!!m.video_note||/^video\//.test(a.mime_type||''));
+     addSong(id,d.artist+' – '+d.title,a?{fid:a.file_id,mime:a.mime_type||(isV?'video/mp4':''),v:isV}:{e:em});delete R.dlg[cid];if(fr){const n=Date.now();L[fr]=n;for(const k in L)if(n-L[k]>TG_LIM)delete L[k]}
      await tgSend(tok,cid,'Прийнято ✅ Ваш трек у черзі. Щоб надіслати ще один, натисніть /start');
     }
    }catch(e){await new Promise(r=>setTimeout(r,5000))}
