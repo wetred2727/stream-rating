@@ -175,10 +175,10 @@ function metaOf(u){return(async()=>{
   if(/^https?:\/\/(vm|vt)\.tiktok\.com\//i.test(u)||/tiktok\.com\/t\//i.test(u)){const r0=await fetch(u,{redirect:'manual',headers:{'user-agent':UA}});const l=r0.headers.get('location');console.log('META redirect',r0.status,String(l).slice(0,120));if(l)u=l.split('?')[0]}
   const tk=/tiktok\.com/i.test(u),q=tk?'https://www.tiktok.com/oembed?url=':/youtu/i.test(u)?'https://www.youtube.com/oembed?format=json&url=':'';if(!q)return null;
   try{const r=await fetch(q+encodeURIComponent(u),{signal:AbortSignal.timeout(5000),headers:{'user-agent':UA}});const j=await r.json().catch(()=>null);console.log('META oembed',r.status,j?Object.keys(j).join(','):'no-json');
-   if(j&&j.title)return{title:String(j.title).trim().slice(0,60),artist:String(j.author_name||'').trim().slice(0,60)}}catch(e){console.log('META oembed помилка',String(e&&e.message||e).slice(0,80))}
+   if(j&&j.title)return{title:tk?'':String(j.title).trim().slice(0,60),artist:String(j.author_name||'').trim().slice(0,60)}}catch(e){console.log('META oembed помилка',String(e&&e.message||e).slice(0,80))}
   if(tk){const p=await fetch(u,{signal:AbortSignal.timeout(6000),headers:{'user-agent':UA,'accept-language':'en-US,en;q=0.9'}});const h=await p.text();
    const nn=(h.match(/"nickname":"((?:[^"\\]|\\.)*)"/)||[])[1],ds=(h.match(/"desc":"((?:[^"\\]|\\.)*)"/)||[])[1];console.log('META page',p.status,!!nn,!!ds);
-   if(nn)return{title:ds?un(ds).trim().slice(0,60):'',artist:un(nn).trim().slice(0,60)}}
+   if(nn)return{title:'',artist:un(nn).trim().slice(0,60)}}
  }catch(e){console.log('META помилка',String(e&&e.message||e).slice(0,100))}
  return null})()}
 const BTN='🎵 Надіслати трек',KB={keyboard:[[{text:BTN}]],resize_keyboard:true},hx=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
