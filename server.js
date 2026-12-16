@@ -26,12 +26,12 @@ async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);
  const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
  const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>3)AC.delete(AC.keys().next().value);return b}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id);return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',n:x.n,s:Object.values(x.v),h:x.h||0})),fb:S.mode==='fb'?1:0})};
+const view=id=>{const S=S_(id),NW=Date.now(),LM_=S.nolim?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',u:x.by?1:0,k:(x.by&&LM_&&S.lim&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0})),fb:S.mode==='fb'?1:0})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 // перехід на інший трек: попередній автоматично стає «прослуханим»
 function go(S,i){if(S.cur!==i){const c=S.p[S.cur];if(c&&!c.h)c.h=Date.now()}S.cur=i}
-function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){if(x.fid){o.fid=x.fid;o.mime=x.mime||'';if(x.v)o.v=1}if(x.e)o.e=x.e}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id)}
+function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){if(x.fid){o.fid=x.fid;o.mime=x.mime||'';if(x.v)o.v=1}if(x.e)o.e=x.e;if(x.by){o.by=x.by;o.cid=x.cid}}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id)}
 const uid=d=>{const u=d.user||{};return String(d.uniqueId||u.uniqueId||u.displayId||u.idStr||u.id||'')};
 const avUrl=d=>{try{const u=d.user||{},p=u.profilePicture||{},c=[d.profilePictureUrl,u.profilePictureUrl,Array.isArray(p.url)?p.url[0]:p.url,Array.isArray(p.urls)?p.urls[0]:p.urls,u.avatarThumb&&(u.avatarThumb.urlList||[])[0],u.avatarMedium&&(u.avatarMedium.urlList||[])[0],u.avatarLarger&&(u.avatarLarger.urlList||[])[0]];return String(c.find(x=>typeof x==='string'&&/^https:\/\//.test(x))||'')}catch(e){return ''}};
 function vote(id,u,n,nm,av){const S=S_(id),c=S.p[S.cur];if(S.mode==='fb')return;if(c){const had=c.v[u]===10;c.v[u]=n;push(id);if(n===10&&!had&&nm){const d='event: ten\ndata: '+JSON.stringify({u:String(nm).slice(0,24),a:av||''})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}}}
@@ -49,6 +49,7 @@ const act={
  tt:(id,x)=>{S_(id).tt=String(x||'').replace('@','').trim();startTT(id);push(id)},
  tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)},
  say:(id,x)=>{say(id,x)},
+ unlim:(id,x)=>{const S=S_(id),t=S.p.find(p=>p.id===x);if(t&&t.by&&S.lim){delete S.lim[t.by];push(id);if(S.tg&&t.cid)tgSend(S.tg,t.cid,'🔓 Ведучий зняв ліміт — можете надіслати ще один трек. Натисніть «'+BTN+'».',KB)}},
  mode:(id,x)=>{S_(id).mode=x==='fb'?'fb':'';push(id)},
  like:(id,x)=>likeEv(id,'test','Test',+x||1),
  gift:(id,x)=>giftEv(id,'test','Test','',+x||1)
@@ -79,9 +80,11 @@ function serve(){
    return body(q,j=>{
     if(j.a==='add'){const nm=String(j.x||'').trim().slice(0,40),b=slug(nm)||rand(6);let id=b;while(DB.rooms[id])id=b+'-'+rand(2);DB.rooms[id]={name:nm||id,key:rand(6),S:{p:[],cur:-1,tt:'',tg:''}};dirty=true}
     if(j.a==='del'&&DB.rooms[j.x]){stop(j.x);delete DB.rooms[j.x];dirty=true}
+    if(j.a==='lim'&&DB.rooms[j.x]){const S=DB.rooms[j.x].S;S.nolim=!S.nolim;dirty=true}
+    if(j.a==='unlim'&&DB.rooms[j.x]){DB.rooms[j.x].S.lim={};dirty=true}
     if(j.a==='key'&&DB.rooms[j.x]){DB.rooms[j.x].key=rand(6);dirty=true}
     r.writeHead(200,{'content-type':'application/json'});
-    r.end(JSON.stringify(Object.entries(DB.rooms).map(([id,o])=>({id,name:o.name,key:o.key,tt:o.S.tt,st:rt(id).st,n:o.S.p.length}))))})}
+    r.end(JSON.stringify(Object.entries(DB.rooms).map(([id,o])=>({id,name:o.name,key:o.key,tt:o.S.tt,nl:!!o.S.nolim,st:rt(id).st,n:o.S.p.length}))))})}
   if(P[1]==='football')return page(r,'football.html');
   if(P[1]==='admin')return page(r,'admin.html','/admin');
   if(P[1]==='r'){
@@ -176,18 +179,18 @@ function startTG(id){
     const r=await(await fetch(`https://api.telegram.org/bot${tok}/getUpdates?timeout=25&offset=${off}`)).json();
     for(const u of r.result||[]){
      off=u.update_id+1;const m=u.message;if(!m||m.chat.type!=='private')continue;
-     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid],fr=m.from&&m.from.id,LS=S_(id),L=LS.lim=LS.lim||{},w=TG_LIM-(Date.now()-(L[fr]||0)),go_=t==='/start'||t===BTN;
+     const cid=m.chat.id,t=(m.text||'').trim(),d=R.dlg[cid],fr=m.from&&m.from.id,LS=S_(id),L=LS.lim=LS.lim||{},LM=LS.nolim?0:TG_LIM,w=LM-(Date.now()-(L[fr]||0)),go_=t==='/start'||t===BTN;
      if(t==='/cancel'){delete R.dlg[cid];await tgSend(tok,cid,'❌ Скасовано.\nЩоб почати знову, натисніть кнопку «'+BTN+'».',KB);continue}
      if(fr&&w>0&&(!d||go_)){delete R.dlg[cid];await tgSend(tok,cid,'⏳ <b>Трохи зачекайте</b>\n\nТреки можна надсилати раз на '+Math.round(TG_LIM/60000)+' хв.\nНаступну спробу можна зробити через <b>'+Math.ceil(w/60000)+' хв</b>.',KB);continue}
-     if(!d||go_){R.dlg[cid]={step:'title'};await tgSend(tok,cid,'🎶 <b>Привіт! Це бот для оцінки пісень у прямому ефірі.</b>\n\nЯк надіслати трек — 3 прості кроки:\n1️⃣ Назва треку\n2️⃣ Виконавець\n3️⃣ Аудіо, відео або посилання (YouTube, TikTok, SoundCloud…)\n\n⏱ Надсилати можна раз на '+Math.round(TG_LIM/60000)+' хв. Скасувати: /cancel\n\n━━━━━━━━━━\n<b>Крок 1 з 3</b> · 🎵 Напишіть <b>назву треку</b>',{remove_keyboard:true});continue}
-     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,cid,'✅ Назва: <b>'+hx(d.title)+'</b>\n\n<b>Крок 2 з 3</b> · 🎤 Напишіть <b>виконавця</b>');continue}
-     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,cid,'✅ Виконавець: <b>'+hx(d.artist)+'</b>\n\n<b>Крок 3 з 3</b> · 🎧 Надішліть <b>аудіо</b>, <b>відео</b> (до 20 МБ) або <b>посилання</b>:\nYouTube, TikTok, SoundCloud, Apple Music, Deezer, Vimeo');continue}
+     if(!d||go_){R.dlg[cid]={step:'title'};await tgSend(tok,cid,'🎶 <b>Привіт! Це бот для оцінки пісень у прямому ефірі.</b>\n\nЯк надіслати трек — 3 прості кроки:\n1️⃣ Назва треку\n2️⃣ Виконавець\n3️⃣ Аудіо, відео або посилання (YouTube, TikTok, SoundCloud…)\n\n'+(LM?'⏱ Надсилати можна раз на '+Math.round(LM/60000)+' хв. ':'')+'Скасувати: /cancel\n\nПочнімо з першого кроку 👇',{remove_keyboard:true});await tgSend(tok,cid,'👉 <b>Крок 1 з 3</b>\n\n🎵 Напишіть <b>назву треку</b> (текстом)');continue}
+     if(d.step==='title'){if(!t)continue;d.title=t.slice(0,60);d.step='artist';await tgSend(tok,cid,'✅ Назва: <b>'+hx(d.title)+'</b>\n\n👉 <b>Крок 2 з 3</b>\n\n🎤 Напишіть <b>виконавця</b> (текстом)');continue}
+     if(d.step==='artist'){if(!t)continue;d.artist=t.slice(0,60);d.step='audio';await tgSend(tok,cid,'✅ Виконавець: <b>'+hx(d.artist)+'</b>\n\n👉 <b>Крок 3 з 3</b>\n\n🎧 Надішліть <b>аудіо</b>, <b>відео</b> (до 20 МБ) або <b>посилання</b>:\nYouTube, TikTok, SoundCloud, Apple Music, Deezer, Vimeo');continue}
      const a=m.audio||(m.document&&/^(audio|video)\//.test(m.document.mime_type||'')?m.document:null)||m.voice||m.video||m.video_note,em=a?'':await embedA((t.match(/https?:\/\/\S+/)||[])[0]||'');
      if(!a&&!em){await tgSend(tok,cid,'🤔 Не бачу файлу чи посилання.\nНадішліть <b>аудіо</b>, <b>відео</b> або посилання (YouTube, TikTok, SoundCloud…).\nСкасувати: /cancel');continue}
      if(a&&a.file_size>20e6){await tgSend(tok,cid,'📦 Файл більший за 20 МБ — Telegram не дає боту його забрати.\nНадішліть менший файл або посилання на YouTube/TikTok.');continue}
      const isV=!!a&&(!!m.video||!!m.video_note||/^video\//.test(a.mime_type||''));
-     addSong(id,d.artist+' – '+d.title,a?{fid:a.file_id,mime:a.mime_type||(isV?'video/mp4':''),v:isV}:{e:em});delete R.dlg[cid];if(fr){const n=Date.now();L[fr]=n;for(const k in L)if(n-L[k]>TG_LIM)delete L[k]}
-     await tgSend(tok,cid,'🎉 <b>Прийнято!</b>\n\n🎵 '+hx(d.artist+' – '+d.title)+'\n📍 Місце в черзі: <b>'+(S_(id).p.filter(p=>!p.h).length)+'</b>\n\nДивіться ефір — оцінки глядачів з’являться на екрані 🔥\n⏱ Наступний трек можна надіслати через '+Math.round(TG_LIM/60000)+' хв.',KB);
+     addSong(id,d.artist+' – '+d.title,Object.assign(a?{fid:a.file_id,mime:a.mime_type||(isV?'video/mp4':''),v:isV}:{e:em},{by:fr,cid:cid}));delete R.dlg[cid];if(fr){const n=Date.now();L[fr]=n;for(const k in L)if(n-L[k]>TG_LIM)delete L[k];push(id)}
+     await tgSend(tok,cid,'🎉 <b>Прийнято!</b>\n\n🎵 '+hx(d.artist+' – '+d.title)+'\n📍 Місце в черзі: <b>'+(S_(id).p.filter(p=>!p.h).length)+'</b>\n\nДивіться ефір — оцінки глядачів з’являться на екрані 🔥\n'+(LM?'⏱ Наступний трек можна надіслати через '+Math.round(LM/60000)+' хв.':''),KB);
     }
    }catch(e){await new Promise(r=>setTimeout(r,5000))}
   }
