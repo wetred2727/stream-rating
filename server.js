@@ -127,8 +127,10 @@ async function outConn(R,tg){
 async function say(id,x){
  const R=rt(id),S=S_(id),text=String(x&&x.t||'').trim().slice(0,150),tg=String(x&&x.to||'').replace('@','').trim();
  if(!text)return;
- if(!SESS||!IDC||!process.env.EULER_KEY)return sayRes(id,0,'У Render (Environment) мають бути TT_SESSION, TT_IDC та EULER_KEY.');
+ const TTK=process.env.TIKTOOL_KEY||'';
+ if(!SESS||!IDC||!(TTK||process.env.EULER_KEY))return sayRes(id,0,'У Render (Environment) мають бути TT_SESSION, TT_IDC та TIKTOOL_KEY.');
  const now=Date.now();if(now-(R.sayT||0)<3000)return sayRes(id,0,'Занадто часто, зачекайте кілька секунд.');R.sayT=now;
+ if(TTK)return sayTikTool(id,TTK,tg||S.tt,text);
  try{
   let c;
   if(!tg||tg.toLowerCase()===String(S.tt||'').toLowerCase()){c=R.conn;if(!c||(R.st!=='live'&&R.st!=='wait'))return sayRes(id,0,'Ваш ефір не підключено.')}
@@ -162,6 +164,18 @@ async function live(id,q,r){
   r.writeHead(200,{'content-type':'video/x-flv','cache-control':'no-store','x-accel-buffering':'no'});
   require('stream').pipeline(require('stream').Readable.fromWeb(f.body),r,()=>{});
  }catch(e){clearTimeout(tm);console.log('VIDEO помилка['+id+']',String(e&&e.message||e).slice(0,100));if(!r.headersSent&&!r.destroyed){r.writeHead(502);r.end()}}}
+
+// Надсилання через TikTool (потрібен TIKTOOL_KEY)
+async function sayTikTool(id,key,channel,text){
+ if(!channel)return sayRes(id,0,'Ваш ефір не підключено.');
+ try{
+  const f=await fetch('https://api.tik.tools/chat-send',{method:'POST',signal:AbortSignal.timeout(20000),headers:{'content-type':'application/json','x-api-key':key,'x-cookie-header':'sessionid='+SESS+'; tt-target-idc='+IDC},body:JSON.stringify({channel:channel,text:text})});
+  const j=await f.json().catch(()=>({})),d=j.data||j,code=d.status_code!==undefined?d.status_code:j.status_code;
+  console.log('TIKTOOL['+id+'] '+f.status+' '+JSON.stringify(j).slice(0,200));
+  if(f.ok&&code===0)return sayRes(id,1,'Надіслано.');
+  const why=f.status===401||f.status===403?'ключ не підходить або тариф не дозволяє надсилання':f.status===409?'ефір зараз не йде':String(j.error||j.message||d.status_msg||'код '+f.status).slice(0,120);
+  sayRes(id,0,'TikTool: '+why)
+ }catch(e){sayRes(id,0,'TikTool не відповідає: '+String(e&&e.message||e).slice(0,100))}}
 
 // TikTok: чат ефіру, повідомлення "1".."10" = оцінка
 function startTT(id){
