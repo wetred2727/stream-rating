@@ -2,7 +2,7 @@ process.on('uncaughtException',e=>console.log('ERR',e&&e.message||e));
 process.on('unhandledRejection',e=>console.log('REJ',e&&e.message||e));
 // SaaS: адмінка /admin, кімната = окремий ведучий (свій TikTok, бот, черга).
 // ENV: ADMIN_KEY (пароль адміна), UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN (постійне сховище), DATA_DIR (необов'язково)
-const http=require('http'),https=require('https'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=process.env.PORT||3000,ADMIN=process.env.ADMIN_KEY||'';
 const UU=process.env.UPSTASH_REDIS_REST_URL,UT=process.env.UPSTASH_REDIS_REST_TOKEN;
 const FILE=path.join(process.env.DATA_DIR||__dirname,'state.json');
@@ -26,15 +26,17 @@ async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);
  const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
  const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>3)AC.delete(AC.keys().next().value);return b}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id),NW=Date.now(),LM_=S.nolim?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',u:x.by?1:0,k:(x.by&&LM_&&S.lim&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0})),vip:S.vip||[],fb:S.mode==='fb'?1:0,lv:rt(id).sv?1:0})};
-const pullUrl=ri=>{try{const su=(ri&&(ri.stream_url||ri.streamUrl))||{};let u='';const f=su.flv_pull_url||su.flvPullUrl||{};u=f.SD2||f.SD1||f.HD1||f.FULL_HD1||Object.values(f)[0]||'';
- if(!u){const sd=su.live_core_sdk_data&&su.live_core_sdk_data.pull_data&&su.live_core_sdk_data.pull_data.stream_data;if(sd){const j=(typeof sd==='string'?JSON.parse(sd):sd).data||{},q=j.sd||j.ld||j.hd||j.origin||Object.values(j)[0];u=q&&q.main&&q.main.flv||''}}
- return String(u||'').replace(/^http:/,'https:')}catch(e){return ''}};
-function pipeLive(q,r,url,n){const lib=/^http:/.test(url)?http:https;const up=lib.get(url,{headers:{'user-agent':'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',referer:'https://www.tiktok.com/'}},x=>{
- if(x.statusCode>=300&&x.statusCode<400&&x.headers.location&&n<3){x.resume();return pipeLive(q,r,new URL(x.headers.location,url).href,n+1)}
- if(x.statusCode!==200){x.resume();r.writeHead(502);return r.end()}
- r.writeHead(200,{'content-type':'video/x-flv','cache-control':'no-store','access-control-allow-origin':'*'});x.pipe(r);q.on('close',()=>up.destroy())});
- up.on('error',()=>{try{if(!r.headersSent)r.writeHead(502);r.end()}catch(e){}});q.on('close',()=>up.destroy())}
+// пошук посилання на FLV-відео ефіру в даних кімнати TikTok
+function findFlv(o,d){
+ if(!o||d>7)return '';
+ if(typeof o==='string'){if(o[0]!=='{')return '';try{o=JSON.parse(o)}catch(e){return ''}}
+ if(typeof o!=='object')return '';
+ const ok=u=>typeof u==='string'&&/^https?:\/\/[^?]+\.flv(\?|$)/i.test(u),f=o.flv_pull_url||o.flvPullUrl;
+ if(f){const c=ok(f)?[f]:[f.SD2,f.SD1,f.HD1,f.FULL_HD1,...Object.values(f)],u=c.find(ok);if(u)return u}
+ for(const u of [o.rtmp_pull_url,o.rtmpPullUrl,o.flv])if(ok(u))return u;
+ for(const v of Object.values(o)){const u=findFlv(v,(d||0)+1);if(u)return u}
+ return ''}
+const view=id=>{const S=S_(id),NW=Date.now(),LM_=S.nolim?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',u:x.by?1:0,k:(x.by&&LM_&&S.lim&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0})),vip:S.vip||[],fb:S.mode==='fb'?1:0,lv:rt(id).st==='live'&&rt(id).flv?1:0})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 // перехід на інший трек: попередній автоматично стає «прослуханим»
@@ -102,7 +104,15 @@ function serve(){
    if(P[3]==='events'){
     console.log('SSE['+id+'] відкрито');const R=rt(id);r.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
     r.write('data: '+view(id)+'\n\n');r.write('event: chatinit\ndata: '+JSON.stringify(R.chat)+'\n\n');R.cl.add(r);q.on('close',()=>R.cl.delete(r));return}
-   if(P[3]==='live'){const R=rt(id);if(!R.sv)return no(404);return pipeLive(q,r,R.sv,0)}
+   if(P[3]==='live'){
+    const flv=rt(id).flv;if(!flv)return no(404);
+    const ac=new AbortController();r.on('close',()=>ac.abort());
+    return(async()=>{try{
+     const v=await fetch(flv,{signal:ac.signal,headers:{'user-agent':'Mozilla/5.0',referer:'https://www.tiktok.com/'}});
+     if(!v.ok){console.log('VIDEO['+id+'] TikTok відповів '+v.status);return no(502)}
+     r.writeHead(200,{'content-type':'video/x-flv','cache-control':'no-store'});
+     require('stream').pipeline(require('stream').Readable.fromWeb(v.body),r,()=>{});
+    }catch(e){if(!ac.signal.aborted){console.log('VIDEO['+id+'] помилка',String(e&&e.message||e).slice(0,100));try{no(502)}catch(e2){}}}})()}
    if(P[3]==='audio'){
     const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
     return(async()=>{try{
@@ -146,11 +156,12 @@ async function say(id,x){
 function startTT(id){
  const R=rt(id),S=S_(id);clearTimeout(R.tmr);
  if(R.conn){try{R.conn.disconnect()}catch(e){}R.conn=null}
+ R.flv='';
  if(!S.tt){R.st='off';return}
  try{
   const T=require('tiktok-live-connector'),C=T.WebcastPushConnection||T.TikTokLiveConnection;
   const c=R.conn=new C(S.tt,{signApiKey:process.env.EULER_KEY||undefined,sessionId:SESS||undefined,ttTargetIdc:IDC||undefined});R.st='connecting';console.log('TikTok['+id+']: @'+S.tt);
-  let ended=false;const again=st=>{if(R.conn!==c)return;clearInterval(R.tmr);R.conn=null;R.sv='';R.st=typeof st==='string'?st:(ended?'ended':'off');push(id)};
+  let ended=false;const again=st=>{if(R.conn!==c)return;clearInterval(R.tmr);R.conn=null;R.flv='';R.st=typeof st==='string'?st:(ended?'ended':'off');push(id)};
   let ready=false;const LV=new Set(['roomUser','member','chat','like','gift','social','follow','share','emote','questionNew']);const EV=T.WebcastEvent||{},seen={},oe=c.emit;c.emit=function(n,a){const k=n==='decodedData'?n+':'+a:n;if(typeof n==='string'&&n!=='rawData'&&!seen[k]){seen[k]=1;console.log('EVT['+id+'] '+k)}if(ready&&R.conn===c&&R.st==='wait'&&LV.has(n)){R.st='live';push(id)}return oe.apply(this,arguments)};
   c.on(EV.CHAT||'chat',d=>{console.log('CHAT['+id+'] keys='+Object.keys(d).join(',')+' comment='+JSON.stringify(d.comment)+' content='+JSON.stringify(d.content)+' user='+(uid(d)));const t=String(d.comment||d.content||'').trim(),m=t.match(/^(10|[1-9])$/),u=uid(d);if(u&&t)ev(id,'say',{u:String(u).slice(0,30),n:String(d.nickname||(d.user&&d.user.nickname)||u).slice(0,30),a:avUrl(d),t:t.slice(0,60)});if(m)vote(id,u,+m[1],d.nickname||(d.user&&d.user.nickname)||u,avUrl(d));else if(t)chatMsg(id,d.nickname||(d.user&&d.user.nickname)||u,t)});
   c.on(EV.LIKE||'like',d=>{console.log('LIKE['+id+'] likeCount='+d.likeCount+' count='+d.count+' total='+(d.totalLikeCount||d.total)+' ukeys='+(d.user?Object.keys(d.user).join(','):'-')+' uid='+uid(d));const u=uid(d);if(u)likeEv(id,u,d.nickname||(d.user&&d.user.nickname)||u,d.likeCount||d.count,avUrl(d))});
@@ -159,7 +170,10 @@ function startTT(id){
   c.on('connected',s=>console.log('TT connected['+id+'] room='+(s&&s.roomId)));
   c.on('error',e=>console.log('TT error['+id+']',e&&e.message||e));
   c.on(EV.STREAM_END||'streamEnd',()=>{ended=true;if(R.conn===c){R.st='ended';push(id)}});
-  c.connect().then(()=>{const rs=c.roomInfo&&c.roomInfo.status;console.log('TT connect OK['+id+'] roomStatus='+rs);ready=true;if(R.conn===c){R.sv=pullUrl(c.roomInfo);console.log('TT stream['+id+'] '+(R.sv?'URL є':'URL немає')+' keys='+Object.keys((c.roomInfo&&(c.roomInfo.stream_url||c.roomInfo.streamUrl))||{}).join(','));if(rs===4){ended=true;R.st='ended'}else R.st='wait';push(id);const chk=()=>{if(R.conn!==c||ended||typeof c.fetchIsLive!=='function')return;Promise.resolve().then(()=>c.fetchIsLive()).then(l=>{console.log('TT isLive['+id+']='+l);if(l===false&&R.conn===c&&!ended){ended=true;R.st='ended';push(id);try{c.disconnect()}catch(e){}}}).catch(e=>console.log('TT isLive помилка['+id+']',String(e&&e.message||e).slice(0,100)))};chk();clearInterval(R.tmr);R.tmr=setInterval(chk,60000)}}).catch(e=>{const m=String(e&&(e.message||(e.exception&&e.exception.message))||e);console.log('TikTok помилка:',m);again(/isn.t online|UserOffline/i.test(m+' '+String(e&&e.exception&&e.exception.name||''))?'nolive':'off')});
+  c.connect().then(()=>{const rs=c.roomInfo&&c.roomInfo.status;console.log('TT connect OK['+id+'] roomStatus='+rs);ready=true;if(R.conn===c){
+   const got=info=>{if(R.conn!==c)return;R.flv=findFlv(info);console.log('VIDEO['+id+'] '+(R.flv?'посилання знайдено':'посилання НЕ знайдено, ключі: '+Object.keys(info||{}).join(',')));if(R.flv)push(id)};
+   if(findFlv(c.roomInfo))got(c.roomInfo);else if(typeof c.fetchRoomInfo==='function')Promise.resolve().then(()=>c.fetchRoomInfo()).then(got).catch(e=>console.log('VIDEO['+id+'] помилка',String(e&&e.message||e).slice(0,100)));else got(c.roomInfo);
+   if(rs===4){ended=true;R.st='ended'}else R.st='wait';push(id);const chk=()=>{if(R.conn!==c||ended||typeof c.fetchIsLive!=='function')return;Promise.resolve().then(()=>c.fetchIsLive()).then(l=>{console.log('TT isLive['+id+']='+l);if(l===false&&R.conn===c&&!ended){ended=true;R.st='ended';push(id);try{c.disconnect()}catch(e){}}}).catch(e=>console.log('TT isLive помилка['+id+']',String(e&&e.message||e).slice(0,100)))};chk();clearInterval(R.tmr);R.tmr=setInterval(chk,60000)}}).catch(e=>{const m=String(e&&(e.message||(e.exception&&e.exception.message))||e);console.log('TikTok помилка:',m);again(/isn.t online|UserOffline/i.test(m+' '+String(e&&e.exception&&e.exception.name||''))?'nolive':'off')});
  }catch(e){console.log('TikTok збій:',e&&e.message||e);R.st='off';push(id)}
 }
 // Telegram: бот питає назву, виконавця і трек; кожній кімнаті потрібен свій бот
