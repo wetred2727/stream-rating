@@ -56,7 +56,7 @@ const act={
  undo:id=>{const S=S_(id),c=S.p[S.cur];if(c){const k=Object.keys(c.v).pop();if(k)delete c.v[k];push(id)}},
  del:id=>{const S=S_(id);if(S.cur>=0){S.p.splice(S.cur,1);S.cur=S.p.findIndex(p=>!p.h);push(id)}},
  reset:id=>{const S=S_(id);S.p=[];S.cur=-1;push(id)},
- tt:(id,x)=>{S_(id).tt=String(x||'').replace('@','').trim();startTT(id);push(id)},
+ tt:(id,x)=>{S_(id).tt=String(x||'').replace('@','').trim();const R=rt(id);R.chat=[];ev(id,'chatinit',[]);startTT(id);push(id)},
  tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)},
  say:(id,x)=>{say(id,x)},
  unlim:(id,x)=>{const S=S_(id),t=S.p.find(p=>p.id===x);if(t&&t.by&&S.lim){delete S.lim[t.by];push(id);if(S.tg&&t.cid)tgSend(S.tg,t.cid,'🔓 Ведучий зняв ліміт — можете надіслати ще один трек. Натисніть «'+BTN+'».',KB)}},
