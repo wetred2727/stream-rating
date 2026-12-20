@@ -105,7 +105,7 @@ const CFG={
  on:process.env.AI_ENABLED!=='0',
  key:process.env.GEMINI_API_KEY||'',
  model:process.env.GEMINI_MODEL||'gemini-3.5-flash',
- model2:process.env.GEMINI_FALLBACK_MODEL||'gemini-2.5-flash',
+ model2:process.env.GEMINI_FALLBACK_MODEL||'gemini-3.5-flash-lite',
  base:process.env.GEMINI_BASE||'https://generativelanguage.googleapis.com',
  tg:process.env.TG_API_BASE||'https://api.telegram.org',
  lang:process.env.AI_LANG||'Ukrainian',
@@ -273,7 +273,7 @@ async function gcall(model,b64){
 async function gemini(obj,aacPath){
  prompt.cur=prompt(obj);
  const b64=fs.readFileSync(aacPath).toString('base64');
- const chain=[CFG.model,CFG.model2,...(process.env.GEMINI_FALLBACK_MODEL3||'gemini-2.5-flash-lite').split(',').map(x=>x.trim())].filter((m,i,a)=>m&&a.indexOf(m)===i);
+ const chain=[CFG.model,CFG.model2,...(process.env.GEMINI_FALLBACK_MODEL3||'gemini-3.1-flash-lite').split(',').map(x=>x.trim())].filter((m,i,a)=>m&&a.indexOf(m)===i);
  let first=null;
  for(const m of chain){
   try{return{j:await gcall(m,b64),model:m}}
