@@ -255,9 +255,11 @@ impression (overall musical impression): ${SUBS.impression.join('; ')}
 "strengths": up to 5 items. "problems": up to 6 items with approximate time m:ss if tied to a moment. "recommendations": up to 6 concrete, actionable items. "summary": 2-3 sentences about the professional level of the track.
 MEASURED CONTEXT (objective, for reference only): ${JSON.stringify(brief)}`}
 async function gcall(model,b64){
- const r=await fetch(`${CFG.base}/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal:AbortSignal.timeout(240000),
+ let r;
+ try{r=await fetch(`${CFG.base}/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal:AbortSignal.timeout(100000),
   headers:{'content-type':'application/json','x-goog-api-key':CFG.key},
-  body:JSON.stringify({contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/aac',data:b64}},{text:prompt.cur}]}],generationConfig:{temperature:.2,maxOutputTokens:8192,responseMimeType:'application/json',responseSchema:SCHEMA}})});
+  body:JSON.stringify({contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/aac',data:b64}},{text:prompt.cur}]}],generationConfig:{temperature:.2,maxOutputTokens:8192,responseMimeType:'application/json',responseSchema:SCHEMA}})})}
+ catch(x){throw Object.assign(new Error('Gemini: '+(x&&x.name==='TimeoutError'?'перевищено час очікування':scrub(x&&x.message||x))),{transient:1})}
  const txt=await r.text();let j={};try{j=JSON.parse(txt)}catch(e){}
  if(!r.ok){
   const msg=scrub((j.error&&j.error.message)||txt),e=new Error('Gemini '+r.status+': '+msg);
@@ -271,8 +273,14 @@ async function gcall(model,b64){
 async function gemini(obj,aacPath){
  prompt.cur=prompt(obj);
  const b64=fs.readFileSync(aacPath).toString('base64');
- try{return{j:await gcall(CFG.model,b64),model:CFG.model}}
- catch(e){if((e.status===404||e.status===503||e.status===429||e.status===400&&/model/i.test(e.message))&&CFG.model2&&CFG.model2!==CFG.model){console.log('AI: модель '+CFG.model+' недоступна ('+e.status+'), пробую '+CFG.model2);try{return{j:await gcall(CFG.model2,b64),model:CFG.model2}}catch(e2){throw e.transient?e:e2}}throw e}}
+ const chain=[CFG.model,CFG.model2,...(process.env.GEMINI_FALLBACK_MODEL3||'gemini-2.5-flash-lite').split(',').map(x=>x.trim())].filter((m,i,a)=>m&&a.indexOf(m)===i);
+ let first=null;
+ for(const m of chain){
+  try{return{j:await gcall(m,b64),model:m}}
+  catch(e){first=first||e;console.log('AI: модель '+m+' не відповіла ('+(e.status||'-')+'): '+scrub(e.message).slice(0,90));
+   const retry=e.status===404||e.status===503||e.status===429||e.transient||(e.status===400&&/model/i.test(e.message));
+   if(!retry)throw e}}
+ throw first}
 
 /* ======================================================================
    Збірка підсумкового звіту
