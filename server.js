@@ -26,17 +26,17 @@ async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);
  const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
  const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>3)AC.delete(AC.keys().next().value);return b}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id),NW=Date.now(),LM_=S.nolim?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,lv:hasVideo(id),tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',u:x.by?1:0,k:(x.by&&LM_&&S.lim&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0,ai:x.ai?{s:x.ai.s,sc:x.ai.sc,m:x.ai.m||''}:0})),vip:S.vip||[],fb:S.mode==='fb'?1:0})};
+const view=id=>{const S=S_(id),NW=Date.now(),LM_=S.nolim?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,lv:hasVideo(id),tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',sr:x.src?1:0,u:x.by?1:0,k:(x.by&&LM_&&S.lim&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0,ai:x.ai?{s:x.ai.s,sc:x.ai.sc,m:x.ai.m||''}:0})),vip:S.vip||[],fb:S.mode==='fb'?1:0})};
 function push(id){dirty=true;const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 // перехід на інший трек: попередній автоматично стає «прослуханим»
 function go(S,i){if(S.cur!==i){const c=S.p[S.cur];if(c&&!c.h)c.h=Date.now()}S.cur=i}
-function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){if(x.fid){o.fid=x.fid;o.mime=x.mime||'';if(x.v)o.v=1}if(x.e)o.e=x.e;if(x.by){o.by=x.by;o.cid=x.cid}}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id);if(o.fid&&o.by)AI.enqueue(id,o.id)}
+function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){if(x.fid){o.fid=x.fid;o.mime=x.mime||'';if(x.v)o.v=1}if(x.e)o.e=x.e;if(x.src)o.src=String(x.src).slice(0,300);if(x.by){o.by=x.by;o.cid=x.cid}}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id);if((o.fid||o.src)&&o.by)AI.enqueue(id,o.id)}
 // AI Quality Score (analyzer.js). ENV: GEMINI_API_KEY, GEMINI_MODEL, AI_ENABLED=0 (вимкнути). Стан у треку: x.ai={s,sc,n,t,m}; повний звіт — у Redis.
 const AI=require('./analyzer')({
- find:(rm,tid)=>{const o=DB.rooms[rm],x=o&&o.S.p.find(p=>p.id===tid);return x&&x.fid?{fid:x.fid,tok:o.S.tg,ai:x.ai||null}:null},
+ find:(rm,tid)=>{const o=DB.rooms[rm],x=o&&o.S.p.find(p=>p.id===tid);return x&&(x.fid||x.src)?{fid:x.fid||'',src:x.src||'',tok:o.S.tg,ai:x.ai||null}:null},
  set:(rm,tid,a)=>{const o=DB.rooms[rm],x=o&&o.S.p.find(p=>p.id===tid);if(x){x.ai=a;push(rm)}},
- pending:()=>Object.entries(DB.rooms).flatMap(([rm,o])=>o.S.p.filter(x=>x.fid&&x.ai&&(x.ai.s==='q'||x.ai.s==='r')).map(x=>({rm,tid:x.id})))
+ pending:()=>Object.entries(DB.rooms).flatMap(([rm,o])=>o.S.p.filter(x=>(x.fid||x.src)&&x.ai&&(x.ai.s==='q'||x.ai.s==='r')).map(x=>({rm,tid:x.id})))
 });
 const uid=d=>{const u=d.user||{};return String(d.uniqueId||u.uniqueId||u.displayId||u.idStr||u.id||'')};
 const avUrl=d=>{try{const u=d.user||{},p=u.profilePicture||{},c=[d.profilePictureUrl,u.profilePictureUrl,Array.isArray(p.url)?p.url[0]:p.url,Array.isArray(p.urls)?p.urls[0]:p.urls,u.avatarThumb&&(u.avatarThumb.urlList||[])[0],u.avatarMedium&&(u.avatarMedium.urlList||[])[0],u.avatarLarger&&(u.avatarLarger.urlList||[])[0]];return String(c.find(x=>typeof x==='string'&&/^https:\/\//.test(x))||'')}catch(e){return ''}};
@@ -87,7 +87,7 @@ function serve(){
   if(P[1]==='admin'&&P[2]==='api'&&q.method==='POST'){
    if(!ok(ADMIN))return no(403);
    return body(q,j=>{
-    if(j.a==='ai'){const it=Object.entries(DB.rooms).flatMap(([rm,o])=>o.S.p.filter(x=>x.fid).map(x=>({rm,room:o.name,tid:x.id,n:x.n,ai:x.ai||null})));r.writeHead(200,{'content-type':'application/json'});return r.end(JSON.stringify(AI.overview(it)))}
+    if(j.a==='ai'){const it=Object.entries(DB.rooms).flatMap(([rm,o])=>o.S.p.filter(x=>x.fid||x.src).map(x=>({rm,room:o.name,tid:x.id,n:x.n,ai:x.ai||null})));r.writeHead(200,{'content-type':'application/json'});return r.end(JSON.stringify(AI.overview(it)))}
     if(j.a==='aireport')return AI.report(String(j.room||''),String(j.x||'')).then(v=>{r.writeHead(200,{'content-type':'application/json'});r.end(JSON.stringify(v||null))}).catch(()=>{r.writeHead(500);r.end()});
     if(j.a==='airetry'){const qd=AI.enqueue(String(j.room||''),String(j.x||''),{force:1});r.writeHead(200,{'content-type':'application/json'});return r.end(JSON.stringify({ok:qd}))}
     if(j.a==='add'){const nm=String(j.x||'').trim().slice(0,40),b=slug(nm)||rand(6);let id=b;while(DB.rooms[id])id=b+'-'+rand(2);DB.rooms[id]={name:nm||id,key:rand(6),S:{p:[],cur:-1,tt:'',tg:''}};dirty=true}
@@ -263,7 +263,7 @@ function startTG(id){
       if(a&&a.file_size>20e6){await tgSend(tok,cid,'📦 Файл більший за 20 МБ — Telegram не дає боту його забрати.\nНадішліть менший файл або посилання на YouTube/TikTok.');return 'big'}
       let x=null;
       if(a){const isV=!!m.video||!!m.video_note||/^video\//.test(a.mime_type||'');x={fid:a.file_id,mime:a.mime_type||(isV?'video/mp4':''),v:isV}}
-      else{const em=url?await embedA(url):'';if(em)x={e:em}}
+      else{const em=url?await embedA(url):'';if(em)x={e:em,src:/^https?:\/\/\S+$/.test(url)&&/(youtu\.?be|tiktok\.com|soundcloud\.com|vimeo\.com)/i.test(url)?url:''}}
       if(!x)return false;D.x=x;
       if(!a){const mt=await metaOf(url);if(mt){if(mt.title)D.title=mt.title;if(mt.artist)D.artist=mt.artist}}
       return true};
