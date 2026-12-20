@@ -55,25 +55,24 @@ function full(r,o){
 
 var EMO={vocal:'🎤',melody:'🎼',arrangement:'🎹',mixing:'🎚️',technical:'🔧',mastering:'💿',impression:'✨'},
  SHORT={vocal:'Вокал',melody:'Мелодія',arrangement:'Аранжування',mixing:'Зведення',technical:'Чистота звуку',mastering:'Гучність і баланс',impression:'Враження'};
-function ring(v){var R=44,C=2*Math.PI*R,d=v==null?0:C*v/100,c=v==null?'#8d87a3':col(v);
- return '<svg viewBox="0 0 110 110" width="112" height="112"><circle cx="55" cy="55" r="'+R+'" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10"/><circle cx="55" cy="55" r="'+R+'" fill="none" stroke="'+c+'" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+d.toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 55 55)"/><text x="55" y="64" text-anchor="middle" font-size="30" font-weight="900" fill="'+c+'" font-family="system-ui,sans-serif">'+(v==null?'—':v)+'</text></svg>'}
+function ring(v,lab,sz){sz=sz||112;var R=44,C=2*Math.PI*R,d=v==null?0:C*v/100,c=v==null?'#8d87a3':col(v);
+ return '<svg viewBox="0 0 110 110" width="'+sz+'" height="'+sz+'"><circle cx="55" cy="55" r="'+R+'" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10"/><circle cx="55" cy="55" r="'+R+'" fill="none" stroke="'+c+'" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+d.toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 55 55)"/><text x="55" y="64" text-anchor="middle" font-size="30" font-weight="900" fill="'+c+'" font-family="system-ui,sans-serif">'+(lab!=null?lab:(v==null?'—':v))+'</text></svg>'}
 function render(r,o){
  css();o=o||{};if(!r)return '<div class="aiv"><div class="aiv-st">Звіт відсутній.</div></div>';
  var sc=r.score!=null?r.score:r.indicative,full_=r.score!=null;
- var h='<div class="aiv"><div class="aiv-top">'+ring(sc)+'<div><div class="aiv-t">'+(full_?'Оцінка системи':'Якість звучання')+'</div><div class="aiv-s">'+esc(full_?(r.level||''):'Оцінено звучання треку')+'</div></div></div>';
+ var h='<div class="aiv"><div class="aiv-top">'+ring(sc,sc==null?'—':(sc/10).toFixed(1))+'<div><div class="aiv-t">'+(full_?'Оцінка системи':'Якість звучання')+'</div><div class="aiv-s">'+esc(full_?(r.level||''):'Оцінено звучання треку')+'</div></div></div>';
  h+='<div style="margin-top:10px">'+ORDER.filter(function(k){var c=r.cats[k];return c&&c.assessable&&c.score!=null}).map(function(k){var c=r.cats[k];
-  return '<div class="aiv-c"><div class="aiv-ch"><span class="aiv-cn">'+EMO[k]+' '+SHORT[k]+'</span><span class="aiv-cv" style="color:'+col(c.score)+'">'+c.score+'</span></div><div class="aiv-bar"><i style="width:'+c.score+'%;background:'+col(c.score)+'"></i></div></div>'}).join('')+'</div>';
+  return '<div class="aiv-c"><div class="aiv-ch"><span class="aiv-cn">'+EMO[k]+' '+SHORT[k]+'</span><span class="aiv-cv" style="color:'+col(c.score)+'">'+(c.score/10).toFixed(1)+'</span></div><div class="aiv-bar"><i style="width:'+c.score+'%;background:'+col(c.score)+'"></i></div></div>'}).join('')+'</div>';
  if(r.summary&&full_)h+='<div class="aiv-sum">'+esc(r.summary)+'</div>';
  return h+'</div>'}
 
 function mini(r,name){
  var sc=r&&r.score,rows=ORDER.filter(function(k){var c=r.cats[k];return c&&c.assessable&&c.score!=null});
- var h='<div style="font-size:11px;font-weight:700;opacity:.8;margin:0 0 4px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(name||'')+'</div><div style="display:flex;align-items:center;gap:8px">';
- h+='<div style="flex:0 0 64px">'+ring(sc==null?null:+(sc/10).toFixed(1)).replace('width="112" height="112"','width="64" height="64"').replace('font-size="30"','font-size="26"')+'</div><div style="flex:1;min-width:0">';
- h+=rows.map(function(k){var c=r.cats[k];return '<div style="display:flex;align-items:center;gap:5px;font-size:10.5px;line-height:1.5"><span style="flex:0 0 78px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+EMO[k]+' '+SHORT[k]+'</span><span style="flex:1;height:5px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden"><i style="display:block;height:100%;width:'+c.score+'%;background:'+col(c.score)+'"></i></span><b style="flex:0 0 22px;text-align:right;font-variant-numeric:tabular-nums">'+(c.score/10).toFixed(1)+'</b></div>'}).join('');
- return h+'</div></div>'}
+ var h='<div style="display:flex;align-items:center;gap:10px;margin:2px 0 6px"><div style="flex:0 0 72px">'+ring(sc,sc==null?'—':(sc/10).toFixed(1),72)+'</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:800;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(name||'')+'</div><div style="font-size:11px;opacity:.75;margin-top:2px">'+esc(r.level||'')+'</div></div></div>';
+ h+=rows.map(function(k){var c=r.cats[k];return '<div style="margin:5px 0 0"><div style="display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700;line-height:1.2"><span>'+EMO[k]+' '+SHORT[k]+'</span><span style="color:'+col(c.score)+';font-variant-numeric:tabular-nums">'+(c.score/10).toFixed(1)+'</span></div><div style="height:6px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:3px"><i style="display:block;height:100%;width:'+c.score+'%;background:'+col(c.score)+'"></i></div></div>'}).join('');
+ return h}
 function status(a){
  if(!a)return '';
- return a.s==='q'?'⏳ в черзі на аналіз':a.s==='r'?'🔍 аналізується…':a.s==='d'?'🤖 '+a.sc:a.s==='p'?'🤖 лише технічні виміри':a.s==='n'?'не аналізується':'⚠ помилка аналізу'}
+ return a.s==='q'?'⏳ в черзі на аналіз':a.s==='r'?'🔍 аналізується…':a.s==='d'?'⭐ '+(a.sc==null?'—':(a.sc/10).toFixed(1)):a.s==='p'?'⭐ лише звук':a.s==='n'?'не аналізується':'⚠ помилка аналізу'}
 window.AIView={render:render,mini:mini,status:status,esc:esc,css:css};
 })();
