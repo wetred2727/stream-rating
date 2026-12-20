@@ -340,6 +340,40 @@ function create(H){ // H: find(rm,tid)->{fid,tok,ai}|null ; set(rm,tid,ai) ; pen
  (async()=>{try{await ff(['-version'],10000);ffOk=true}catch(e){ffOk=false;console.log('AI: ffmpeg недоступний:',e.message)}
   console.log('AI: '+(CFG.on?'увімкнено':'вимкнено')+', Gemini '+(CFG.key?'ключ є, модель '+CFG.model:'КЛЮЧА НЕМАЄ (буде лише технічний аналіз)')+', ffmpeg '+(ffOk?'ОК':'НЕМАЄ'))})();
 
+
+ /* ---------- завантаження аудіо за посиланням (yt-dlp) ---------- */
+ let ytP=null;
+ function ytBin(){
+  if(process.env.YTDLP_PATH)return Promise.resolve(process.env.YTDLP_PATH);
+  if(ytP)return ytP;
+  ytP=(async()=>{
+   const bin=path.join(DIR,'bin','yt-dlp');
+   try{fs.accessSync(bin,fs.constants.X_OK);return bin}catch(e){}
+   const asset=process.arch==='arm64'?'yt-dlp_linux_aarch64':'yt-dlp_linux';
+   const r=await fetch('https://github.com/yt-dlp/yt-dlp/releases/latest/download/'+asset,{redirect:'follow',signal:AbortSignal.timeout(120000)});
+   if(!r.ok)throw Object.assign(new Error('Не вдалося завантажити yt-dlp: HTTP '+r.status),{transient:1});
+   fs.mkdirSync(path.dirname(bin),{recursive:true});
+   fs.writeFileSync(bin,Buffer.from(await r.arrayBuffer()),{mode:0o755});
+   return bin})();
+  ytP.catch(()=>{ytP=null});return ytP}
+ async function dlLink(url,dest){
+  const bin=await ytBin();
+  const args=['-q','--no-warnings','--no-playlist','--no-part','--no-cache-dir','--socket-timeout','20','--max-filesize',String(CFG.maxBytes),'-f','bestaudio/best','-o',dest,url];
+  if(process.env.YTDLP_COOKIES)args.unshift('--cookies',process.env.YTDLP_COOKIES);
+  await new Promise((res,rej)=>{
+   const p=spawn(bin,args,{stdio:['ignore','ignore','pipe']});let err='';
+   const to=setTimeout(()=>{p.kill('SIGKILL');rej(Object.assign(new Error('yt-dlp: перевищено час'),{transient:1}))},180000);
+   p.stderr.on('data',d=>{err+=d;if(err.length>2e4)err=err.slice(-1e4)});
+   p.on('error',e=>{clearTimeout(to);rej(Object.assign(new Error('yt-dlp не запускається: '+e.message),{perm:1}))});
+   p.on('close',c=>{clearTimeout(to);if(c===0)return res();
+    const m=err.trim().split('\n').pop()||'';
+    const e=new Error('yt-dlp: '+scrub(m)||'помилка '+c);
+    if(/HTTP Error 5\d\d|429|timed out|Temporary failure|Connection/i.test(m))e.transient=1;else e.perm=1;rej(e)})});
+  let st;try{st=fs.statSync(dest)}catch(e){}
+  if(!st||!st.size)throw Object.assign(new Error('Не вдалося отримати аудіо за посиланням (файл завеликий або недоступний)'),{perm:1});
+  const h=crypto.createHash('sha1');h.update(fs.readFileSync(dest));
+  return{hash:h.digest('hex'),size:st.size}}
+
  async function download(tok,fid,dest){
   const g=await fetch(`${CFG.tg}/bot${tok}/getFile?file_id=${encodeURIComponent(fid)}`,{signal:AbortSignal.timeout(20000)});
   const j=await g.json().catch(()=>({}));
@@ -354,7 +388,7 @@ function create(H){ // H: find(rm,tid)->{fid,tok,ai}|null ; set(rm,tid,ai) ; pen
  async function analyze(rm,tid,t,force){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aiq-'));
   try{
-   const src=path.join(dir,'in.bin'),{hash}=await download(t.tok,t.fid,src);
+   const src=path.join(dir,'in.bin'),{hash}=t.fid?await download(t.tok,t.fid,src):await dlLink(t.src,src);
    if(!force){const c=await kv.get(kHash(hash));if(c&&c.v===1&&c.ai&&c.ai.used){console.log('AI: кеш за вмістом файлу ['+rm+'/'+tid+']');return{rep:Object.assign({},c,{cached:true}),hash}}}
    let obj=OBJ.get(hash);
    if(!obj){obj=await measure(src);OBJ.set(hash,obj);while(OBJ.size>4)OBJ.delete(OBJ.keys().next().value)}
@@ -369,7 +403,7 @@ function create(H){ // H: find(rm,tid)->{fid,tok,ai}|null ; set(rm,tid,ai) ; pen
   }finally{fs.rmSync(dir,{recursive:true,force:true})}}
 
  async function run(j){
-  const t=H.find(j.rm,j.tid);if(!t||!t.fid)return;
+  const t=H.find(j.rm,j.tid);if(!t||!(t.fid||t.src))return;
   const prev=t.ai||{},n=(j.force?0:(prev.n||0))+1;
   H.set(j.rm,j.tid,{s:'r',sc:prev.sc==null?null:prev.sc,n,t:Date.now(),m:''});
   try{
@@ -397,8 +431,8 @@ function create(H){ // H: find(rm,tid)->{fid,tok,ai}|null ; set(rm,tid,ai) ; pen
 
  function enqueue(rm,tid,o){
   o=o||{};if(!CFG.on)return false;
-  const t=H.find(rm,tid);if(!t||!t.fid)return false;
-  if(!t.tok){H.set(rm,tid,{s:'e',sc:null,n:0,t:Date.now(),m:'у кімнаті не заданий токен Telegram-бота'});return false}
+  const t=H.find(rm,tid);if(!t||!(t.fid||t.src))return false;
+  if(t.fid&&!t.tok){H.set(rm,tid,{s:'e',sc:null,n:0,t:Date.now(),m:'у кімнаті не заданий токен Telegram-бота'});return false}
   const k=rm+'/'+tid;if(busy===k||Q.some(j=>j.k===k))return false;
   if(!o.force&&t.ai&&(t.ai.s==='d'||t.ai.s==='p'||t.ai.s==='n'))return false;       // вже проаналізовано
   H.set(rm,tid,{s:'q',sc:t.ai&&t.ai.sc!=null?t.ai.sc:null,n:o.force?0:(t.ai&&t.ai.n)||0,t:Date.now(),m:''});
