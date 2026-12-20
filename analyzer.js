@@ -258,4 +258,159 @@ async function gcall(model,b64){
  const r=await fetch(`${CFG.base}/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal:AbortSignal.timeout(240000),
   headers:{'content-type':'application/json','x-goog-api-key':CFG.key},
   body:JSON.stringify({contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/aac',data:b64}},{text:prompt.cur}]}],generationConfig:{temperature:.2,maxOutputTokens:8192,responseMimeType:'application/json',responseSchema:SCHEMA}})});
- const
+ const txt=await r.text();let j={};try{j=JSON.parse(txt)}catch(e){}
+ if(!r.ok){
+  const msg=scrub((j.error&&j.error.message)||txt),e=new Error('Gemini '+r.status+': '+msg);
+  e.status=r.status;if(r.status===429||r.status>=500)e.transient=1;
+  const m=/retry in ([\d.]+)s|"retryDelay":\s*"([\d.]+)s"/i.exec(txt);if(m)e.retryAfter=Math.ceil(+(m[1]||m[2])*1000)+2000;
+  if(r.status===400||r.status===401||r.status===403)e.perm=1;
+  throw e}
+ const c=j.candidates&&j.candidates[0],t=c&&c.content&&c.content.parts&&c.content.parts.map(p=>p.text||'').join('');
+ if(!t){const e=new Error('Gemini не повернув відповідь'+(c&&c.finishReason?' ('+c.finishReason+')':'')+(j.promptFeedback&&j.promptFeedback.blockReason?' [заблоковано: '+j.promptFeedback.blockReason+']':''));if(c&&c.finishReason==='MAX_TOKENS')e.transient=1;else if(j.promptFeedback&&j.promptFeedback.blockReason)e.perm=1;else e.transient=1;throw e}
+ try{return JSON.parse(t)}catch(x){const e=new Error('Gemini повернув некоректний JSON');e.transient=1;throw e}}
+async function gemini(obj,aacPath){
+ prompt.cur=prompt(obj);
+ const b64=fs.readFileSync(aacPath).toString('base64');
+ try{return{j:await gcall(CFG.model,b64),model:CFG.model}}
+ catch(e){if((e.status===404||e.status===400&&/model/i.test(e.message))&&CFG.model2&&CFG.model2!==CFG.model){console.log('AI: модель '+CFG.model+' недоступна, пробую '+CFG.model2);return{j:await gcall(CFG.model2,b64),model:CFG.model2}}throw e}}
+
+/* ======================================================================
+   Збірка підсумкового звіту
+   ====================================================================== */
+const W={vocal:18,melody:15,arrangement:14,mixing:14,technical:12,mastering:12,impression:15};
+const CF={high:1,medium:.75,low:.4};
+const NAMES={vocal:'Вокал',melody:'Мелодія та гармонія',arrangement:'Аранжування',mixing:'Зведення',technical:'Технічна якість звуку',mastering:'Мастеринг',impression:'Загальне музичне враження'};
+const str=(s,n=300)=>typeof s==='string'?s.trim().slice(0,n):'';
+const sc100=x=>(typeof x==='number'&&isFinite(x))?clamp(r0(x)):null;
+function cleanCat(c){
+ if(!c||typeof c!=='object')return{assessable:false,score:null,conf:'low',evidence:'AI не повернув оцінку.',subs:[]};
+ const s=sc100(c.score),ok=!!c.assessable&&s!=null;
+ return{assessable:ok,score:ok?s:null,conf:CF[c.confidence]?c.confidence:'low',evidence:str(c.evidence,600),
+  subs:(Array.isArray(c.subs)?c.subs:[]).slice(0,8).map(x=>({name:str(x&&x.name,60),score:sc100(x&&x.score),note:str(x&&x.note,200)})).filter(x=>x.name)}}
+function build(obj,ai,meta){
+ const so=scoreObj(obj),cats={},limits=so.lim.slice();
+ cats.technical={score:so.tech,conf:'high',src:'measured',assessable:true,evidence:'Виміряно: кліпінг, True Peak, шум, стерео, смуга частот.'};
+ cats.mastering={score:so.mast,conf:'medium',src:'measured',assessable:true,evidence:'Виміряно: LUFS, PLR, LRA, нахил спектра. Пороги — загальноприйняті евристики, а не «смак».'};
+ let strengths=so.S.slice(),problems=so.P.slice(),recs=so.P.filter(p=>p.rec).map(p=>p.rec),summary='',level=null;
+ let aiUsed=false,hasVocals=null,genre='',isMusic=null;
+ if(ai&&ai.j){
+  aiUsed=true;const j=ai.j;isMusic=j.is_music!==false;hasVocals=!!j.has_vocals;genre=str(j.genre,60);
+  ['vocal','melody','arrangement','mixing','impression'].forEach(k=>{
+   const c=cleanCat(j.categories&&j.categories[k]);
+   if(!isMusic&&k!=='mixing'){c.assessable=false;c.score=null;c.evidence=c.evidence||'AI вважає, що це не музика.'}
+   if(k==='vocal'&&!hasVocals){c.assessable=false;c.score=null;c.evidence=c.evidence||'Вокалу в треку не виявлено.'}
+   if(k==='mixing'){ // змішана: виміри + слух AI
+    if(c.assessable){c.score=r0((c.score+so.mix)/2);c.src='mixed';c.conf=c.conf==='high'?'medium':c.conf}
+    else{c.score=so.mix;c.src='measured';c.conf='low';c.assessable=true;c.evidence=(c.evidence?c.evidence+' ':'')+'Оцінка лише за вимірами (спектр і стерео); баланс вокалу й інструментів на слух не оцінено.'}
+   }else c.src='ai';
+   cats[k]=c});
+  if(!isMusic)problems.unshift({t:'AI вважає, що файл — не музика (мова/шум/інше): музичні категорії не оцінювалися.',src:'ai'});
+  strengths=strengths.concat((Array.isArray(j.strengths)?j.strengths:[]).slice(0,5).map(t=>({t:str(t),src:'ai'})).filter(x=>x.t));
+  problems=problems.concat((Array.isArray(j.problems)?j.problems:[]).slice(0,6).map(p=>({t:str(p&&p.text),time:str(p&&p.time,12),src:'ai'})).filter(x=>x.t));
+  recs=recs.concat((Array.isArray(j.recommendations)?j.recommendations:[]).slice(0,6).map(t=>str(t)).filter(Boolean));
+  summary=str(j.summary,700);
+ }else{
+  ['vocal','melody','arrangement','impression'].forEach(k=>cats[k]={assessable:false,score:null,conf:'low',src:'ai',evidence:(meta.aiErr?'AI-оцінка недоступна: '+meta.aiErr:'AI-оцінку вимкнено (немає GEMINI_API_KEY).'),subs:[]});
+  cats.mixing={score:so.mix,conf:'low',src:'measured',assessable:true,evidence:'Лише за вимірами (спектр і стерео); AI-оцінка недоступна.',subs:[]};
+  limits.push('Суб\'єктивні категорії (вокал, мелодія, аранжування, враження) не оцінено: '+(meta.aiErr||'AI вимкнено')+'.')}
+ cats.technical.subs=[];cats.mastering.subs=[];
+ // --- загальний бал: зважене середнє тільки по оцінених категоріях; ненадійні мають менший вага ---
+ let num=0,den=0,wAvail=0,wAll=0;
+ for(const k in W){
+  if(k==='vocal'&&hasVocals===false)continue;
+  wAll+=W[k];const c=cats[k];c.weight=W[k];
+  if(c&&c.assessable&&c.score!=null){const f=CF[c.conf]||.4;num+=W[k]*f*c.score;den+=W[k]*f;wAvail+=W[k]}}
+ const ind=den?r0(num/den):null,coverage=wAll?r0(100*wAvail/wAll):0;
+ const partial=!aiUsed||coverage<70,score=partial?null:ind;   // загальний бал — лише коли оцінено ≥70% критеріїв, включно з AI
+ if(score!=null)level=score>=88?'рівень комерційного релізу':score>=75?'професійний':score>=60?'якісний інді / напівпрофесійний':score>=40?'аматорський':'початковий';
+ if(!summary)summary=`Загальний бал не розраховано: оцінено лише ${coverage}% критеріїв (технічна сторона звучання). Вокал, мелодію й аранжування не оцінено.`;
+ const rep={v:1,ts:Date.now(),score,indicative:ind,level,partial,coverage,summary,
+  cats:Object.fromEntries(Object.keys(NAMES).map(k=>[k,Object.assign({name:NAMES[k]},cats[k])])),
+  strengths:strengths.slice(0,10),problems:problems.slice(0,12),recs:[...new Set(recs)].slice(0,12),
+  obj,ai:{used:aiUsed,model:ai&&ai.model||'',hasVocals,genre,isMusic,err:meta.aiErr||''},limits:[...new Set(limits)],
+  notes:'Об\'єктивні виміри (кліпінг, LUFS, True Peak, шум, стерео, спектр) — розраховані кодом. Суб\'єктивні оцінки — думка AI-моделі за стислим моно-фрагментом, мають рівень впевненості та не є вимірюванням.'};
+ return rep}
+
+/* ======================================================================
+   Черга та оркестрація
+   ====================================================================== */
+function create(H){ // H: find(rm,tid)->{fid,tok,ai}|null ; set(rm,tid,ai) ; pending()->[{rm,tid}]
+ const Q=[],OBJ=new Map();let busy=null,timer=null,lastEnd=0,ffOk=null;
+ const kRep=(rm,tid)=>`ai:rep:${rm}:${tid}`,kHash=h=>'ai:h:'+h;
+ (async()=>{try{await ff(['-version'],10000);ffOk=true}catch(e){ffOk=false;console.log('AI: ffmpeg недоступний:',e.message)}
+  console.log('AI: '+(CFG.on?'увімкнено':'вимкнено')+', Gemini '+(CFG.key?'ключ є, модель '+CFG.model:'КЛЮЧА НЕМАЄ (буде лише технічний аналіз)')+', ffmpeg '+(ffOk?'ОК':'НЕМАЄ'))})();
+
+ async function download(tok,fid,dest){
+  const g=await fetch(`${CFG.tg}/bot${tok}/getFile?file_id=${encodeURIComponent(fid)}`,{signal:AbortSignal.timeout(20000)});
+  const j=await g.json().catch(()=>({}));
+  if(!j.ok){const e=new Error('Telegram getFile: '+scrub(j.description||g.status));if(g.status>=500||g.status===429)e.transient=1;else e.perm=1;throw e}
+  const f=await fetch(`${CFG.tg}/file/bot${tok}/${j.result.file_path}`,{signal:AbortSignal.timeout(120000)});
+  if(!f.ok){const e=new Error('Telegram file '+f.status);if(f.status>=500)e.transient=1;else e.perm=1;throw e}
+  const h=crypto.createHash('sha1'),ws=fs.createWriteStream(dest);let size=0;
+  try{for await(const ch of f.body){h.update(ch);size+=ch.length;if(size>CFG.maxBytes)throw Object.assign(new Error('Файл завеликий для аналізу'),{perm:1});if(!ws.write(ch))await new Promise(r=>ws.once('drain',r))}}
+  finally{await new Promise(r=>ws.end(r))}
+  return{hash:h.digest('hex'),size}}
+
+ async function analyze(rm,tid,t,force){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aiq-'));
+  try{
+   const src=path.join(dir,'in.bin'),{hash}=await download(t.tok,t.fid,src);
+   if(!force){const c=await kv.get(kHash(hash));if(c&&c.v===1&&c.ai&&c.ai.used){console.log('AI: кеш за вмістом файлу ['+rm+'/'+tid+']');return{rep:Object.assign({},c,{cached:true}),hash}}}
+   let obj=OBJ.get(hash);
+   if(!obj){obj=await measure(src);OBJ.set(hash,obj);while(OBJ.size>4)OBJ.delete(OBJ.keys().next().value)}
+   if(obj.dur<CFG.minSec)throw Object.assign(new Error(`Занадто короткий запис (${obj.dur} с < ${CFG.minSec} с)`),{na:1,perm:1});
+   let ai=null,aiErr='';
+   if(CFG.key){
+    try{const aac=path.join(dir,'x.aac');await toAac(src,aac);ai=await gemini(obj,aac)}
+    catch(e){if(e.transient&&!t.last){e.obj=obj;throw e}aiErr=scrub(e.message)}   // на останній спробі — зберігаємо хоча б вимірювання
+   }else aiErr='немає GEMINI_API_KEY';
+   const rep=build(obj,ai,{aiErr});
+   return{rep,hash}
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}}
+
+ async function run(j){
+  const t=H.find(j.rm,j.tid);if(!t||!t.fid)return;
+  const prev=t.ai||{},n=(j.force?0:(prev.n||0))+1;
+  H.set(j.rm,j.tid,{s:'r',sc:prev.sc==null?null:prev.sc,n,t:Date.now(),m:''});
+  try{
+   const {rep,hash}=await analyze(j.rm,j.tid,Object.assign({},t,{last:n>=CFG.tries}),j.force);
+   await kv.set(kRep(j.rm,j.tid),rep);
+   if(!rep.cached&&rep.ai.used)await kv.set(kHash(hash),rep,90*86400).catch(()=>{});
+   H.set(j.rm,j.tid,{s:rep.ai.used?'d':'p',sc:rep.score,n,t:Date.now(),m:rep.ai.used?'':rep.ai.err.slice(0,120)});
+   console.log('AI: готово ['+j.rm+'/'+j.tid+'] бал='+rep.score+(rep.partial?' (неповний)':''));
+  }catch(e){
+   const msg=scrub(e&&e.message||e);console.log('AI: помилка ['+j.rm+'/'+j.tid+'] спроба '+n+'/'+CFG.tries+': '+msg);
+   if(e.na)return H.set(j.rm,j.tid,{s:'n',sc:null,n,t:Date.now(),m:msg});
+   if(!e.perm&&n<CFG.tries){
+    const d=Math.max(e.retryAfter||0,CFG.backoff[n-1]||CFG.backoff[CFG.backoff.length-1]);
+    H.set(j.rm,j.tid,{s:'q',sc:prev.sc==null?null:prev.sc,n,t:Date.now(),m:'повтор через '+(d>=60000?Math.round(d/60000)+' хв':Math.round(d/1000)+' с')+': '+msg.slice(0,100)});
+    Q.push({k:j.k,rm:j.rm,tid:j.tid,at:Date.now()+d,force:false});
+   }else H.set(j.rm,j.tid,{s:'e',sc:null,n,t:Date.now(),m:msg.slice(0,160)})}}
+
+ function pump(){
+  clearTimeout(timer);if(busy||!Q.length)return;
+  const now=Date.now(),wait=Math.max(0,lastEnd+CFG.gap-now),i=Q.findIndex(j=>j.at<=now);
+  if(i<0){timer=setTimeout(pump,Math.max(1000,Math.min(...Q.map(j=>j.at))-now));return}
+  if(wait>0){timer=setTimeout(pump,wait);return}
+  const j=Q.splice(i,1)[0];busy=j.k;
+  run(j).catch(e=>console.log('AI: збій черги',scrub(e&&e.message))).finally(()=>{busy=null;lastEnd=Date.now();pump()})}
+
+ function enqueue(rm,tid,o){
+  o=o||{};if(!CFG.on)return false;
+  const t=H.find(rm,tid);if(!t||!t.fid)return false;
+  if(!t.tok){H.set(rm,tid,{s:'e',sc:null,n:0,t:Date.now(),m:'у кімнаті не заданий токен Telegram-бота'});return false}
+  const k=rm+'/'+tid;if(busy===k||Q.some(j=>j.k===k))return false;
+  if(!o.force&&t.ai&&(t.ai.s==='d'||t.ai.s==='p'||t.ai.s==='n'))return false;       // вже проаналізовано
+  H.set(rm,tid,{s:'q',sc:t.ai&&t.ai.sc!=null?t.ai.sc:null,n:o.force?0:(t.ai&&t.ai.n)||0,t:Date.now(),m:''});
+  Q.push({k,rm,tid,at:0,force:!!o.force});pump();return true}
+
+ return{
+  enqueue,
+  resume(){let c=0;for(const x of H.pending()){if(enqueue(x.rm,x.tid,{resume:1}))c++}if(c)console.log('AI: відновлено завдань: '+c)},
+  report:(rm,tid)=>kv.get(kRep(rm,tid)),
+  forget:(rm,tid)=>{kv.del(kRep(rm,tid)).catch(()=>{});for(let i=Q.length-1;i>=0;i--)if(Q[i].k===rm+'/'+tid)Q.splice(i,1)},
+  overview:items=>({cfg:{enabled:CFG.on,gemini:!!CFG.key,model:CFG.model,fallback:CFG.model2,ffmpeg:ffOk,redis:!!UU,minGapMs:CFG.gap,tries:CFG.tries,maxSec:CFG.maxSec},queue:Q.length,running:busy,items}),
+  _t:{measure,scoreObj,build,dsp,CFG,kv,prompt}
+ }}
+module.exports=create;
+}
