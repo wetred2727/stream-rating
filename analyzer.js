@@ -110,10 +110,10 @@ const CFG={
  tg:process.env.TG_API_BASE||'https://api.telegram.org',
  lang:process.env.AI_LANG||'Ukrainian',
  gap:+process.env.AI_MIN_GAP_MS||15000,
- tries:+process.env.AI_MAX_TRIES||3,
+ tries:+process.env.AI_MAX_TRIES||4,
  maxSec:+process.env.AI_MAX_SECONDS||480,
  minSec:+process.env.AI_MIN_SECONDS||20,
- backoff:(process.env.AI_RETRY_MS||'60000,300000,900000').split(',').map(Number),
+ backoff:(process.env.AI_RETRY_MS||'15000,45000,90000').split(',').map(Number),
  maxBytes:25e6
 };
 const UU=process.env.UPSTASH_REDIS_REST_URL,UT=process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -272,7 +272,7 @@ async function gemini(obj,aacPath){
  prompt.cur=prompt(obj);
  const b64=fs.readFileSync(aacPath).toString('base64');
  try{return{j:await gcall(CFG.model,b64),model:CFG.model}}
- catch(e){if((e.status===404||e.status===400&&/model/i.test(e.message))&&CFG.model2&&CFG.model2!==CFG.model){console.log('AI: модель '+CFG.model+' недоступна, пробую '+CFG.model2);return{j:await gcall(CFG.model2,b64),model:CFG.model2}}throw e}}
+ catch(e){if((e.status===404||e.status===503||e.status===429||e.status===400&&/model/i.test(e.message))&&CFG.model2&&CFG.model2!==CFG.model){console.log('AI: модель '+CFG.model+' недоступна ('+e.status+'), пробую '+CFG.model2);try{return{j:await gcall(CFG.model2,b64),model:CFG.model2}}catch(e2){throw e.transient?e:e2}}throw e}}
 
 /* ======================================================================
    Збірка підсумкового звіту
