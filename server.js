@@ -40,7 +40,7 @@ const AI=require('./analyzer')({
 });
 const uid=d=>{const u=d.user||{};return String(d.uniqueId||u.uniqueId||u.displayId||u.idStr||u.id||'')};
 const avUrl=d=>{try{const u=d.user||{},p=u.profilePicture||{},c=[d.profilePictureUrl,u.profilePictureUrl,Array.isArray(p.url)?p.url[0]:p.url,Array.isArray(p.urls)?p.urls[0]:p.urls,u.avatarThumb&&(u.avatarThumb.urlList||[])[0],u.avatarMedium&&(u.avatarMedium.urlList||[])[0],u.avatarLarger&&(u.avatarLarger.urlList||[])[0]];return String(c.find(x=>typeof x==='string'&&/^https:\/\//.test(x))||'')}catch(e){return ''}};
-function vote(id,u,n,nm,av){const S=S_(id),c=S.p[S.cur];if(S.mode==='fb')return;if(c){const had=c.v[u]===10;c.v[u]=n;push(id);if(n===10&&!had&&nm){const d='event: ten\ndata: '+JSON.stringify({u:String(nm).slice(0,24),a:av||''})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}}}
+function vote(id,u,n,nm,av){const S=S_(id),c=S.p[S.cur];if(S.mode==='fb')return;if(c&&!c.cl){const had=c.v[u]===10;c.v[u]=n;push(id);if(n===10&&!had&&nm){const d='event: ten\ndata: '+JSON.stringify({u:String(nm).slice(0,24),a:av||''})+'\n\n';rt(id).cl.forEach(r=>r.write(d))}}}
 function ev(id,name,o){const d='event: '+name+'\ndata: '+JSON.stringify(o)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function likeEv(id,u,n,k,a){ev(id,'like',{u:String(u||'').slice(0,30),n:String(n||u||'').slice(0,30),k:Math.max(1,Math.floor(+k||1)),a:a||''})}
 function giftEv(id,u,n,a,dm){ev(id,'gift',{u:String(u||'').slice(0,30),n:String(n||u||'').slice(0,30),a:a||'',d:+dm||1})}
@@ -55,6 +55,8 @@ const act={
  tt:(id,x)=>{S_(id).tt=String(x||'').replace('@','').trim();startTT(id);push(id)},
  tg:(id,x)=>{S_(id).tg=String(x||'').trim();startTG(id);push(id)},
  say:(id,x)=>{say(id,x)},
+ vclose:(id,x)=>{const c=S_(id).p.find(p=>p.id===x);if(c){c.cl=1;push(id)}},
+ vopen:(id,x)=>{const c=S_(id).p.find(p=>p.id===x);if(c&&c.cl){delete c.cl;push(id)}},
  air:(id,x)=>{AI.enqueue(id,String(x||''),{force:1})},
  unlim:(id,x)=>{const S=S_(id),t=S.p.find(p=>p.id===x);if(t&&t.by){const f=S.free=S.free||[];if(!f.includes(t.by))f.push(t.by);if(S.lim)delete S.lim[t.by];push(id);if(S.tg&&t.cid)tgSend(S.tg,t.cid,'🔓 Ведучий зняв ліміт на весь ефір — надсилайте скільки хочете. Просто надішліть наступний трек (аудіо чи посилання) або натисніть «'+BTN+'».',KB)}},
  all:id=>{const S=S_(id);S.all=!S.all;push(id)},
