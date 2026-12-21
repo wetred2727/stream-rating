@@ -368,6 +368,8 @@ function create(H){ // H: find(rm,tid)->{fid,tok,ai}|null ; set(rm,tid,ai) ; pen
   const bin=await ytBin();
   const args=['-q','--no-warnings','--no-playlist','--no-part','--no-cache-dir','--socket-timeout','20','--max-filesize',String(CFG.maxBytes),'-f','bestaudio/best','-o',dest,url];
   if(process.env.YTDLP_COOKIES)args.unshift('--cookies',process.env.YTDLP_COOKIES);
+  args.unshift('--js-runtimes','node');   // YouTube: yt-dlp без JS-рантайму не вміє розв'язати захист; за замовчуванням увімкнено лише deno
+  if(process.env.YTDLP_PROXY)args.unshift('--proxy',process.env.YTDLP_PROXY);   // резидентний проксі, якщо YouTube блокує IP сервера
   await new Promise((res,rej)=>{
    const p=spawn(bin,args,{stdio:['ignore','ignore','pipe']});let err='';
    const to=setTimeout(()=>{p.kill('SIGKILL');rej(Object.assign(new Error('yt-dlp: перевищено час'),{transient:1}))},180000);
