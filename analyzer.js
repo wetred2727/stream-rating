@@ -227,7 +227,7 @@ const SUBS={
 const CAT={type:'OBJECT',properties:{
  assessable:{type:'BOOLEAN'},score:{type:'INTEGER',nullable:true},confidence:{type:'STRING',enum:['low','medium','high']},evidence:{type:'STRING'},
  subs:{type:'ARRAY',items:{type:'OBJECT',properties:{name:{type:'STRING'},score:{type:'INTEGER',nullable:true},note:{type:'STRING'}},required:['name']}}},
- required:['assessable','confidence','evidence']};
+ required:['assessable','score','confidence','evidence']};
 const SCHEMA={type:'OBJECT',properties:{
  is_music:{type:'BOOLEAN'},has_vocals:{type:'BOOLEAN'},genre:{type:'STRING'},
  categories:{type:'OBJECT',properties:{lyrics:CAT,vocal:CAT,melody:CAT,arrangement:CAT,mixing:CAT,impression:CAT},required:['lyrics','vocal','melody','arrangement','mixing','impression']},
