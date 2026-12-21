@@ -227,6 +227,8 @@ function embed(u){let x,m;try{x=new URL(u)}catch(e){return ''}
 async function embedA(u){let e=embed(u);if(e||!u)return e;
  try{if(/^https?:\/\/(vm|vt|www)\.tiktok\.com\/(t\/)?[\w-]+\/?$/i.test(u)){const r=await fetch(u,{redirect:'manual',headers:{'user-agent':'Mozilla/5.0'}});const l=r.headers.get('location');if(l)return embed(l)}}catch(e){}
  return ''}
+async function ytShort(u){try{const x=new URL(u),h=x.hostname.replace(/^(www|m)\./,'');const id=h==='youtu.be'?x.pathname.slice(1,12):(x.searchParams.get('v')||'');if(!/^[\w-]{11}$/.test(id))return false;
+ const r=await fetch('https://www.youtube.com/shorts/'+id,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(5000),headers:{'user-agent':'Mozilla/5.0'}});return r.status===200}catch(e){return false}}
 const VIP=['viclick'];
 const TG_LIM=(+process.env.TG_LIMIT_MIN||30)*60000;
 function metaOf(u){return(async()=>{
@@ -235,7 +237,7 @@ function metaOf(u){return(async()=>{
   if(/^https?:\/\/(vm|vt)\.tiktok\.com\//i.test(u)||/tiktok\.com\/t\//i.test(u)){const r0=await fetch(u,{redirect:'manual',headers:{'user-agent':UA}});const l=r0.headers.get('location');console.log('META redirect',r0.status,String(l).slice(0,120));if(l)u=l.split('?')[0]}
   const tk=/tiktok\.com/i.test(u),q=tk?'https://www.tiktok.com/oembed?url=':/youtu/i.test(u)?'https://www.youtube.com/oembed?format=json&url=':'';if(!q)return null;
   try{const r=await fetch(q+encodeURIComponent(u),{signal:AbortSignal.timeout(5000),headers:{'user-agent':UA}});const j=await r.json().catch(()=>null);console.log('META oembed',r.status,j?Object.keys(j).join(','):'no-json');
-   if(j&&j.title)return{title:tk?'':String(j.title).trim().slice(0,60),artist:String(j.author_name||'').trim().slice(0,60)}}catch(e){console.log('META oembed помилка',String(e&&e.message||e).slice(0,80))}
+   if(j&&j.title)return{title:tk?'':String(j.title).trim().slice(0,60),artist:String(j.author_name||'').trim().slice(0,60),sh:+j.height>+j.width}}catch(e){console.log('META oembed помилка',String(e&&e.message||e).slice(0,80))}
   if(tk){const p=await fetch(u,{signal:AbortSignal.timeout(6000),headers:{'user-agent':UA,'accept-language':'en-US,en;q=0.9'}});const h=await p.text();
    const nn=(h.match(/"nickname":"((?:[^"\\]|\\.)*)"/)||[])[1],ds=(h.match(/"desc":"((?:[^"\\]|\\.)*)"/)||[])[1];console.log('META page',p.status,!!nn,!!ds);
    if(nn)return{title:'',artist:un(nn).trim().slice(0,60)}}
@@ -277,7 +279,8 @@ function startTG(id){
       if(a){const isV=!!m.video||!!m.video_note||/^video\//.test(a.mime_type||'');x={fid:a.file_id,mime:a.mime_type||(isV?'video/mp4':''),v:isV}}
       else{const em=url?await embedA(url):'';if(em)x={e:em,src:/^https?:\/\/\S+$/.test(url)&&/(youtu\.?be|tiktok\.com|soundcloud\.com|vimeo\.com)/i.test(url)?url:''}}
       if(!x)return false;D.x=x;
-      if(!a){const mt=await metaOf(url);if(mt){if(mt.title)D.title=mt.title;if(mt.artist)D.artist=mt.artist}}
+      if(!a){const mt=await metaOf(url);if(mt){if(mt.title)D.title=mt.title;if(mt.artist)D.artist=mt.artist}
+       if(D.x.e&&/youtube\.com\/embed\//.test(D.x.e)&&!/shorts=1/.test(D.x.e)&&((mt&&mt.sh)||await ytShort(url)))D.x.e+='&shorts=1'}
       return true};
      const askTitle=()=>tgSend(tok,cid,'✅ <b>Отримав!</b>'+(D.artist?' Автор: <b>'+hx(D.artist)+'</b>.':' Лишилось два питання.')+'\n\n👉 <b>Крок 2 з 3</b>\n\n🎵 Напишіть <b>назву треку</b> (текстом)');
      if(!D||go_){D=R.dlg[cid]={step:'media'};
