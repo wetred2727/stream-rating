@@ -31,7 +31,7 @@ function push(id){dirty=true;try{notif(id)}catch(e){console.log('notif',e&&e.mes
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 // перехід на інший трек: попередній автоматично стає «прослуханим»
 function go(S,i){if(S.cur!==i){const c=S.p[S.cur];if(c&&!c.h)c.h=Date.now()}S.cur=i}
-function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){if(x.fid){o.fid=x.fid;o.mime=x.mime||'';if(x.v)o.v=1}if(x.e)o.e=x.e;if(x.src)o.src=String(x.src).slice(0,300);if(x.by){o.by=x.by;o.cid=x.cid}}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id);if((o.fid||o.src)&&o.by)AI.enqueue(id,o.id)}
+function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){if(x.fid){o.fid=x.fid;o.mime=x.mime||'';if(x.v)o.v=1}if(x.e)o.e=x.e;if(x.src)o.src=String(x.src).slice(0,300);if(x.by){o.by=x.by;o.cid=x.cid}}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id);if((o.fid||o.src)&&o.by&&!(o.src&&/youtu\.?be/i.test(o.src)&&!process.env.YTDLP_PROXY))AI.enqueue(id,o.id)}
 // AI Quality Score (analyzer.js). ENV: GEMINI_API_KEY, GEMINI_MODEL, AI_ENABLED=0 (вимкнути). Стан у треку: x.ai={s,sc,n,t,m}; повний звіт — у Redis.
 const AI=require('./analyzer')({
  find:(rm,tid)=>{const o=DB.rooms[rm],x=o&&o.S.p.find(p=>p.id===tid);return x&&(x.fid||x.src)?{fid:x.fid||'',src:x.src||'',tok:o.S.tg,ai:x.ai||null}:null},
@@ -270,7 +270,7 @@ function startTG(id){
      const a=m.audio||(m.document&&/^(audio|video)\//.test(m.document.mime_type||'')?m.document:null)||m.voice||m.video||m.video_note||null,url=(t.match(/https?:\/\/\S+/)||[])[0]||'';
      const nm=()=>(D.artist?D.artist+' – ':'')+D.title;
      const fin=async()=>{addSong(id,nm(),Object.assign({},D.x,{by:fr,cid:cid}));delete R.dlg[cid];if(fr){const n=Date.now();L[fr]=n;for(const k in L)if(n-L[k]>TG_LIM)delete L[k];push(id)}
-      await tgSend(tok,cid,'🎉 <b>Прийнято!</b>\n\n🎵 '+hx(nm())+'\n📍 Місце в черзі: <b>'+(S_(id).p.filter(p=>!p.h).length)+'</b>\n\nДивіться ефір — оцінки глядачів з’являться на екрані 🔥\n'+(LM?'⏱ Наступний трек можна надіслати через '+Math.round(LM/60000)+' хв.':'♾ Ліміту немає — наступний трек можна надіслати одразу.'),KB)};
+      await tgSend(tok,cid,'🎉 <b>Прийнято!</b>\n\n🎵 '+hx(nm())+'\n📍 Місце в черзі: <b>'+(S_(id).p.filter(p=>!p.h).length)+'</b>\n\nДивіться ефір — оцінки глядачів з’являться на екрані 🔥\n'+(D.x&&/youtu\.?be/i.test(D.x.src||'')&&!process.env.YTDLP_PROXY?'\n⚠️ <b>Оцінку системи для посилань YouTube не рахуємо</b> — тільки оцінки глядачів. Щоб система теж оцінила трек, надішліть аудіофайл або посилання TikTok.\n\n':'')+(LM?'⏱ Наступний трек можна надіслати через '+Math.round(LM/60000)+' хв.':'♾ Ліміту немає — наступний трек можна надіслати одразу.'),KB)};
      const take=async()=>{
       if(a&&a.file_size>20e6){await tgSend(tok,cid,'📦 Файл більший за 20 МБ — Telegram не дає боту його забрати.\nНадішліть менший файл або посилання на YouTube/TikTok.');return 'big'}
       let x=null;
@@ -282,7 +282,7 @@ function startTG(id){
      const askTitle=()=>tgSend(tok,cid,'✅ <b>Отримав!</b>'+(D.artist?' Автор: <b>'+hx(D.artist)+'</b>.':' Лишилось два питання.')+'\n\n👉 <b>Крок 2 з 3</b>\n\n🎵 Напишіть <b>назву треку</b> (текстом)');
      if(!D||go_){D=R.dlg[cid]={step:'media'};
       if(!go_&&(a||url)){const r=await take();if(r===true){if(D.title)await fin();else{D.step='title';await askTitle()}continue}if(r==='big')continue}
-      await tgSend(tok,cid,'🎶 <b>Хочете, щоб вашу пісню оцінили в прямому ефірі?</b>\n\n📎 <b>Просто надішліть її сюди</b> — аудіо, відео або посилання (YouTube, TikTok, SoundCloud…).\nДалі я лише спитаю назву й виконавця. Для посилань YouTube/TikTok часто не питаю й цього.\n\n'+(LM?'⏱ Надсилати можна раз на '+Math.round(LM/60000)+' хв. ':'')+'Скасувати: /cancel',{remove_keyboard:true});
+      await tgSend(tok,cid,'🎶 <b>Хочете, щоб вашу пісню оцінили в прямому ефірі?</b>\n\n📎 <b>Просто надішліть її сюди</b> — аудіо, відео або посилання (YouTube, TikTok, SoundCloud…).\nДалі я лише спитаю назву й виконавця. Для посилань YouTube/TikTok часто не питаю й цього.\n'+(process.env.YTDLP_PROXY?'':'⚠️ Посилання YouTube оцінюють лише глядачі — оцінка системи рахується для файлів і посилань TikTok.\n')+'\n'+(LM?'⏱ Надсилати можна раз на '+Math.round(LM/60000)+' хв. ':'')+'Скасувати: /cancel',{remove_keyboard:true});
       await tgSend(tok,cid,'👉 <b>Крок 1 з 3</b>\n\n📎 Надішліть <b>аудіо</b>, <b>відео</b> (до 20 МБ) або <b>посилання</b> 👇');continue}
      if(D.step==='media'){const r=await take();if(r==='big')continue;if(!r){await tgSend(tok,cid,'🤔 Не бачу файлу чи посилання.\nНадішліть <b>аудіо</b>, <b>відео</b> або посилання (YouTube, TikTok, SoundCloud…).\nСкасувати: /cancel');continue}
       if(D.title)await fin();else{D.step='title';await askTitle()}continue}
