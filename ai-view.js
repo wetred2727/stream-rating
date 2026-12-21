@@ -61,16 +61,17 @@ function render(r,o){
  css();o=o||{};if(!r)return '<div class="aiv"><div class="aiv-st">Звіт відсутній.</div></div>';
  var sc=r.score!=null?r.score:r.indicative,full_=r.score!=null;
  var h='<div class="aiv"><div class="aiv-top">'+ring(sc,sc==null?'—':(sc/10).toFixed(1))+'<div><div class="aiv-t">'+(full_?'Оцінка системи':'Якість звучання')+'</div><div class="aiv-s">'+esc(full_?(r.level||''):'Оцінено звучання треку')+'</div></div></div>';
- h+='<div style="margin-top:10px">'+ORDER.filter(function(k){var c=r.cats[k];return c&&c.assessable&&c.score!=null}).map(function(k){var c=r.cats[k];
+ h+='<div style="margin-top:10px">'+ORDER.filter(function(k){var c=r.cats[k];return c&&(k==='lyrics'||c.assessable&&c.score!=null)}).map(function(k){var c=r.cats[k];
+  if(!c.assessable||c.score==null)return '<div class="aiv-c"><div class="aiv-ch"><span class="aiv-cn">'+EMO[k]+' '+SHORT[k]+'</span><span class="aiv-cv" style="color:#8d87a3">н/д</span></div>'+(c.evidence?'<div class="aiv-ev">'+esc(c.evidence)+'</div>':'')+'</div>';
   return '<div class="aiv-c"><div class="aiv-ch"><span class="aiv-cn">'+EMO[k]+' '+SHORT[k]+'</span><span class="aiv-cv" style="color:'+col(c.score)+'">'+(c.score/10).toFixed(1)+'</span></div><div class="aiv-bar"><i style="width:'+c.score+'%;background:'+col(c.score)+'"></i></div></div>'}).join('')+'</div>';
  if(r.summary&&full_)h+='<div class="aiv-sum">'+esc(r.summary)+'</div>';
  return h+'</div>'}
 
 function mini(r,name){
- var sc=r&&r.score,rows=ORDER.filter(function(k){var c=r.cats[k];return c&&c.assessable&&c.score!=null});
+ var sc=r&&r.score,rows=ORDER.filter(function(k){var c=r.cats[k];return c&&(k==='lyrics'||c.assessable&&c.score!=null)});
  var h='<div style="font-size:15px;font-weight:800;line-height:1.25;color:#fff;overflow-wrap:anywhere">'+esc(name||'')+'</div>';
  h+='<div style="display:flex;align-items:center;gap:8px;margin:6px 0;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.18)"><b style="font-size:34px;font-weight:900;line-height:1;color:'+(sc==null?'#8d87a3':col(sc))+'">'+(sc==null?'—':(sc/10).toFixed(1))+'</b><span style="font-size:12px;line-height:1.2;color:#d9d3ee;min-width:0">'+esc(r.level||'')+'</span></div>';
- h+=rows.map(function(k){var c=r.cats[k];return '<div style="margin-top:7px"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:6px;font-size:13px;font-weight:700;line-height:1.2;color:#fff"><span>'+EMO[k]+' '+SHORT[k]+'</span><b style="font-size:15px;color:'+col(c.score)+';font-variant-numeric:tabular-nums">'+(c.score/10).toFixed(1)+'</b></div><div style="height:5px;border-radius:9px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:3px"><i style="display:block;height:100%;width:'+c.score+'%;background:'+col(c.score)+'"></i></div></div>'}).join('');
+ h+=rows.map(function(k){var c=r.cats[k];if(!c.assessable||c.score==null)return '<div style="margin-top:7px;display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#b9b3cc"><span>'+EMO[k]+' '+SHORT[k]+'</span><b>н/д</b></div>';return '<div style="margin-top:7px"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:6px;font-size:13px;font-weight:700;line-height:1.2;color:#fff"><span>'+EMO[k]+' '+SHORT[k]+'</span><b style="font-size:15px;color:'+col(c.score)+';font-variant-numeric:tabular-nums">'+(c.score/10).toFixed(1)+'</b></div><div style="height:5px;border-radius:9px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:3px"><i style="display:block;height:100%;width:'+c.score+'%;background:'+col(c.score)+'"></i></div></div>'}).join('');
  return h}
 function status(a){
  if(!a)return '';
