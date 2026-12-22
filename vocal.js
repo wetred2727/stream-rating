@@ -16,7 +16,7 @@ const PRESETS = {
 };
 const mode = v => { v = String(v || '').toLowerCase();
   return v === 'medium' ? 'medium' : v === 'vmedium' ? 'vmedium' : (v === 'vlight' || v === 'voice') ? 'vlight'
-    : v === 'vnat' ? 'vnat' : v === 'vfull' ? 'vfull' : v === 'afull' ? 'afull'
+    : v === 'vnat' ? 'vnat' : v === 'vfull' ? 'vfull' : v === 'afull' ? 'afull' : v === 'aplus' ? 'aplus' : v === 'asoft' ? 'asoft'
     : (v === 'light' || v === '1' || v === 'on') ? 'light' : ''; };
 const chainOf = p => [`highpass=f=${p.hp}`, `afftdn=nr=${p.nr}:nf=${p.nf}:tn=1`, `deesser=i=${p.ds}:m=0.5:f=0.5`,
   `equalizer=f=6500:t=q:w=2:g=${p.eq}`, `lowpass=f=${p.lp}`, 'acompressor=threshold=-20dB:ratio=2:attack=10:release=120'].join(',');
@@ -124,6 +124,10 @@ async function mixVoice(st, preset) {
 let chain = Promise.resolve();
 const enqueue = fn => { const j = chain.then(fn); chain = j.catch(() => {}); return j; };   // ffmpeg по одному — не вбиваємо CPU
 async function proc(buf, preset) {
+  if (preset === 'aplus' || preset === 'asoft') {   // Apollo, потім фільтри
+    const w = await apollo(buf, process.env.APOLLO_FULL_MODEL || 'apollo_uni');
+    return enqueue(() => runAll(w, preset === 'aplus' ? 'medium' : 'light'));
+  }
   if (preset === 'afull') {   // весь трек через Apollo, безкоштовно, без Demucs
     const w = await apollo(buf, process.env.APOLLO_FULL_MODEL || 'apollo_uni');
     return enqueue(() => withTmp({ in: w }, (p, out) => ff(['-y', '-i', p.in, '-vn', '-map_metadata', '-1', ...OUT, out])));
