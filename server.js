@@ -26,13 +26,14 @@ async function abuf(tok,fid){if(AC.has(fid)){const b=AC.get(fid);AC.delete(fid);
  const f=await fetch(`https://api.telegram.org/file/bot${tok}/${j.result.file_path}`);if(!f.ok)throw 0;
  const b=Buffer.from(await f.arrayBuffer());AC.set(fid,b);while(AC.size>3)AC.delete(AC.keys().next().value);return b}
 const RT={},rt=id=>RT[id]||(RT[id]={st:'off',cl:new Set(),conn:null,tmr:null,gen:0,dlg:{},tgs:'off',tgu:'',chat:[]}),S_=id=>DB.rooms[id].S;
-const view=id=>{const S=S_(id),NW=Date.now(),LM_=(S.nolim||S.all)?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,lv:hasVideo(id),tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',sr:x.src?1:0,u:x.by?1:0,k:(x.by&&LM_&&S.lim&&!(S.free||[]).includes(x.by)&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0,ai:x.ai?{s:x.ai.s,sc:x.ai.sc,m:x.ai.m||''}:0})),vip:S.vip||[],sb:tgSubs(id).length,all:S.all?1:0,free:(S.free||[]).length,fb:S.mode==='fb'?1:0})};
+const view=id=>{const S=S_(id),NW=Date.now(),LM_=(S.nolim||S.all)?0:TG_LIM;return JSON.stringify({tt:S.tt,st:rt(id).st,lv:hasVideo(id),tg:!!S.tg,tgs:rt(id).tgs,tgu:rt(id).tgu,cur:S.cur,p:S.p.map(x=>({id:x.id,a:!!(x.fid||x.e),v:x.v?1:0,e:x.e||'',sr:x.src?1:0,u:x.by?1:0,k:(x.by&&LM_&&S.lim&&!(S.free||[]).includes(x.by)&&NW-(S.lim[x.by]||0)<LM_)?1:0,n:x.n,s:Object.values(x.v),h:x.h||0,ai:x.ai?{s:x.ai.s,sc:x.ai.sc,m:x.ai.m||''}:0})),vip:S.vip||[],sb:tgSubs(id).length,all:S.all?1:0,free:(S.free||[]).length,fb:S.mode==='fb'?1:0,vc:S.vc||''})};
 function push(id){dirty=true;try{notif(id)}catch(e){console.log('notif',e&&e.message||e)}const d='data: '+view(id)+'\n\n';rt(id).cl.forEach(r=>r.write(d))}
 function chatMsg(id,u,t){const R=rt(id),m={u:String(u||'').slice(0,30),t:String(t).slice(0,140)};R.chat.push(m);if(R.chat.length>30)R.chat.shift();const d='event: chat\ndata: '+JSON.stringify(m)+'\n\n';R.cl.forEach(r=>r.write(d))}
 // перехід на інший трек: попередній автоматично стає «прослуханим»
 function go(S,i){if(S.cur!==i){const c=S.p[S.cur];if(c&&!c.h)c.h=Date.now()}S.cur=i}
 function addSong(id,n,x){const S=S_(id),o={id:rand(8),n:String(n).slice(0,80),v:{}};if(x){if(x.fid){o.fid=x.fid;o.mime=x.mime||'';if(x.v)o.v=1}if(x.e)o.e=x.e;if(x.src)o.src=String(x.src).slice(0,300);if(x.by){o.by=x.by;o.cid=x.cid}}S.p.push(o);if(!x||S.cur<0)go(S,S.p.length-1);push(id);if((o.fid||o.src)&&o.by&&!(o.src&&/youtu\.?be/i.test(o.src)&&!process.env.YTDLP_PROXY))AI.enqueue(id,o.id)}
 // AI Quality Score (analyzer.js). ENV: GEMINI_API_KEY, GEMINI_MODEL, AI_ENABLED=0 (вимкнути). Стан у треку: x.ai={s,sc,n,t,m}; повний звіт — у Redis.
+const VC=require('./vocal');
 const AI=require('./analyzer')({
  find:(rm,tid)=>{const o=DB.rooms[rm],x=o&&o.S.p.find(p=>p.id===tid);return x&&(x.fid||x.src)?{fid:x.fid||'',src:x.src||'',tok:o.S.tg,ai:x.ai||null}:null},
  set:(rm,tid,a)=>{const o=DB.rooms[rm],x=o&&o.S.p.find(p=>p.id===tid);if(x){x.ai=a;push(rm)}},
@@ -63,6 +64,7 @@ const act={
  ann:id=>annLive(id,true),
  vip:(id,x)=>{const n=String(x||'').replace('@','').trim().toLowerCase().slice(0,40);if(!n)return;const S=S_(id),v=S.vip=S.vip||[],i=v.indexOf(n);if(i<0)v.push(n);else v.splice(i,1);push(id)},
  mode:(id,x)=>{S_(id).mode=x==='fb'?'fb':'';push(id)},
+ vc:(id,x)=>{S_(id).vc=x==='light'||x==='medium'?x:'';push(id)},
  like:(id,x)=>likeEv(id,'test','Test',+x||1),
  gift:(id,x)=>giftEv(id,'test','Test','',+x||1)
 };
@@ -101,6 +103,13 @@ function serve(){
     if(j.a==='key'&&DB.rooms[j.x]){DB.rooms[j.x].key=rand(6);dirty=true}
     r.writeHead(200,{'content-type':'application/json'});
     r.end(JSON.stringify(Object.entries(DB.rooms).map(([id,o])=>({id,name:o.name,key:o.key,tt:o.S.tt,nl:!!o.S.nolim,st:rt(id).st,n:o.S.p.length}))))})}
+  if(u.pathname==='/vocal')return page(r,'vocal.html');
+  if(u.pathname==='/vocal/api'&&q.method==='POST'){
+   if(!ok(ADMIN))return no(403);
+   const pr=VC.mode(u.searchParams.get('preset'))||'light',ch=[];let n=0,big=false;
+   q.on('data',c=>{if(big)return;n+=c.length;if(n>40e6){big=true;r.writeHead(413);r.end();q.destroy();return}ch.push(c)});
+   q.on('end',()=>{if(big)return;VC.clean(Buffer.concat(ch),pr).then(o=>{r.writeHead(200,{'content-type':'audio/mpeg','cache-control':'no-store'});r.end(o)}).catch(e=>{console.log('VC page',String(e&&e.message||e).slice(0,120));no(500)})});
+   return}
   if(P[1]==='watch')return page(r,'watch.html');
   if(P[1]==='football')return page(r,'football.html');
   if(P[1]==='admin')return page(r,'admin.html','/admin');
@@ -115,7 +124,7 @@ function serve(){
    if(P[3]==='audio'){
     const x=o.S.p.find(p=>p.id===P[4]);if(!x||!x.fid||!o.S.tg)return no(404);
     return(async()=>{try{
-     const b=await abuf(o.S.tg,x.fid),T=b.length,m=/^bytes=(\d*)-(\d*)$/.exec(q.headers.range||''),h={'content-type':x.mime||'audio/mpeg','cache-control':'private, max-age=3600','accept-ranges':'bytes'};
+     let b=await abuf(o.S.tg,x.fid),mime=x.mime;const cm=VC.mode(u.searchParams.has('clean')?u.searchParams.get('clean'):(o.S.vc||process.env.VOCAL_CLEAN));if(cm&&!x.v){try{const c=await VC.get(x.fid,b,cm);if(c){b=c;mime='audio/mpeg'}}catch(e){console.log('VC помилка',String(e&&e.message||e).slice(0,120))}}const T=b.length,m=/^bytes=(\d*)-(\d*)$/.exec(q.headers.range||''),h={'content-type':mime||'audio/mpeg','cache-control':'private, max-age=3600','accept-ranges':'bytes'};
      if(m&&(m[1]||m[2])){let a,e;if(m[1]===''){a=Math.max(0,T-+m[2]);e=T-1}else{a=+m[1];e=m[2]===''?T-1:Math.min(+m[2],T-1)}
       if(a>=T||a>e){r.writeHead(416,{'content-range':'bytes */'+T});return r.end()}
       h['content-range']=`bytes ${a}-${e}/${T}`;h['content-length']=e-a+1;r.writeHead(206,h);return r.end(b.subarray(a,e+1))}
