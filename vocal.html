@@ -1,64 +1,84 @@
 <!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Очищення вокалу</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b0b10;color:#eee;font:16px/1.4 system-ui,sans-serif;padding:18px;max-width:560px;margin:auto}
-h1{font-size:22px;margin:6px 0 14px}.c{background:#16161f;border-radius:14px;padding:14px;margin-bottom:12px}
-label{display:block;font-size:13px;color:#9a9ab0;margin:0 0 6px}
-input[type=password],select{width:100%;padding:11px;border-radius:10px;border:1px solid #2c2c3d;background:#0f0f16;color:#eee;font-size:16px}
-#drop{border:2px dashed #3a3a52;border-radius:12px;padding:26px 10px;text-align:center;color:#9a9ab0;cursor:pointer}
-#drop.on{border-color:#6c7bff;color:#fff}
-button{width:100%;padding:14px;border:0;border-radius:12px;background:#4f5dff;color:#fff;font-size:17px;font-weight:600;margin-top:4px}
-button:disabled{opacity:.5}audio{width:100%;margin-top:4px}
-#st{min-height:22px;font-size:14px;color:#9a9ab0;margin:8px 0}#st.err{color:#ff6b6b}
-a.dl{display:block;text-align:center;margin-top:10px;color:#8fa0ff}
+:root{--bg:#120f1d;--card:#1c182b;--line:#332c4b;--text:#f3f0fa;--mut:#a49dbb;--acc:#ff7a59}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:540px;padding:24px 16px 40px;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif}
+h1{margin:0;font-size:28px;letter-spacing:-.02em}
+.sub{margin:4px 0 20px;color:var(--mut)}
+h2{font-size:15px;margin:22px 0 10px}
+input[type=text],input[type=password]{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px}
+.card{background:var(--card);border-radius:16px;padding:14px}
+label.f{display:block;font-size:13px;color:var(--mut);margin:0 0 6px}
+#drop{display:block;width:100%;padding:28px 14px;border:2px dashed var(--line);border-radius:16px;background:var(--card);color:var(--text);font:inherit;text-align:center;cursor:pointer;word-break:break-word}
+#drop.on,#drop.has{border-color:var(--acc)}
+#drop.has{border-style:solid}
+#drop b{display:block;font-size:17px}#drop span{font-size:13px;color:var(--mut)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m{position:relative;cursor:pointer}
+.m input{position:absolute;opacity:0}
+.m div{height:100%;padding:12px;border-radius:14px;background:var(--card);border:2px solid transparent}
+.m b{display:block;font-size:15px}.m span{font-size:12px;color:var(--mut)}
+.m input:checked+div{border-color:var(--acc);background:#2a1f30}
+.m input:focus-visible+div,#drop:focus-visible{outline:2px solid var(--text)}
+#go,.dl{display:block;width:100%;padding:15px;border:0;border-radius:14px;background:var(--acc);color:#1a0d09;font:700 17px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+#go{margin-top:20px}#go:disabled{opacity:.4;cursor:default}
+#st{min-height:22px;margin:10px 0;text-align:center;font-size:14px;color:var(--mut)}#st.err{color:#ff8d8d}
+audio{width:100%;margin-bottom:12px}
+.dl{margin-top:12px}
 </style></head><body>
-<h1>🎤 Очищення вокалу</h1>
-<div class="c"><label>Ключ адміна (ADMIN_KEY)</label><input type="password" id="key" autocomplete="off"></div>
-<div class="c">
- <div id="drop">Натисніть або перетягніть сюди файл<br>WAV / MP3 (до 40 МБ)</div>
- <input type="file" id="f" accept="audio/*" hidden>
- <div id="fn" style="margin-top:8px;font-size:14px"></div>
-</div>
-<div class="c"><label>Що робити з треком</label>
- <select id="p">
-  <option value="afull">1. Весь трек — безкоштовно</option>
-  <option value="vnat">2. Тільки голос — точніше (платно)</option>
- </select>
- <div id="hint" style="margin-top:8px;font-size:13px;color:#9a9ab0"></div></div>
-<button id="go" disabled>Очистити</button>
-<div id="st"></div>
-<div class="c" id="res" style="display:none">
- <label>До</label><audio id="a0" controls></audio>
- <label style="margin-top:12px">Після</label><audio id="a1" controls></audio>
- <a class="dl" id="dl" download="clean.mp3">⬇ Завантажити результат (MP3)</a>
+<h1>Очищення вокалу</h1>
+<p class="sub">Завантажте трек, оберіть обробку та порівняйте результат.</p>
+<div class="card" id="kc" style="margin-bottom:12px"><label class="f" for="key">Ключ адміна</label><input type="password" id="key" autocomplete="off"></div>
+<button type="button" id="drop"><b id="fn">Оберіть або перетягніть файл</b><span id="fs">WAV або MP3, до 40 МБ</span></button>
+<input type="file" id="f" accept="audio/*" hidden>
+<h2>Обробка</h2>
+<div class="modes" id="modes"></div>
+<button type="button" id="go" disabled>Очистити</button>
+<div id="st" role="status"></div>
+<div class="card" id="res" style="display:none">
+ <label class="f">До</label><audio id="a0" controls></audio>
+ <label class="f">Після</label><audio id="a1" controls></audio>
+ <label class="f" for="nm">Назва файлу</label><input type="text" id="nm" autocomplete="off">
+ <a class="dl" id="dl" download="clean.mp3">Завантажити MP3</a>
 </div>
 <script>
 const $=i=>document.getElementById(i);let file=null;
+const MODES=[
+ ['afull','Відновлення','Делікатно, музика не глушиться'],
+ ['asoft','Відновлення + м’яка чистка','Трохи менше шуму'],
+ ['aplus','Відновлення + сильна чистка','Найпомітніша різниця'],
+ ['light','М’яка чистка','Шум і свистячі звуки'],
+ ['medium','Сильна чистка','Музика зміниться помітніше'],
+ ['vnat','Тільки голос','Музику майже не чіпає. Платно']];
+$('modes').innerHTML=MODES.map(([v,t,d],i)=>`<label class="m"><input type="radio" name="p" value="${v}"${i?'':' checked'}><div><b>${t}</b><span>${d}</span></div></label>`).join('');
 try{$('key').value=localStorage.getItem('sa')||localStorage.getItem('vckey')||''}catch(e){}
-const kc=$('key').closest('.c');if($('key').value)kc.style.display='none';
-const pick=f=>{if(!f)return;file=f;$('fn').textContent='📎 '+f.name+' ('+(f.size/1048576).toFixed(1)+' МБ)';$('go').disabled=false;$('st').textContent='';$('st').className=''};
-const HINT={afull:'Весь трек відновлюється за один крок. Музика не глушиться. Безкоштовно, без налаштувань. Спробуйте спочатку це.',vnat:'Голос відділяється від музики, чиститься окремо й повертається назад. Результат для голосу кращий, але потрібен ключ Replicate (≈1,3 цента за трек).'};
-const sh=()=>{$('hint').textContent=HINT[$('p').value]};$('p').onchange=sh;sh();
+if($('key').value)$('kc').style.display='none';
+const say=(t,err)=>{$('st').textContent=t;$('st').className=err?'err':''};
+const pick=f=>{if(!f)return;file=f;$('fn').textContent=f.name;$('fs').textContent=(f.size/1048576).toFixed(1)+' МБ · натисніть, щоб змінити';$('drop').classList.add('has');$('go').disabled=false;say('')};
 $('drop').onclick=()=>$('f').click();$('f').onchange=e=>pick(e.target.files[0]);
 ['dragover','dragenter'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.add('on')}));
 ['dragleave','drop'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.remove('on')}));
 $('drop').addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
+$('dl').onclick=()=>{const n=$('nm').value.trim().replace(/\.mp3$/i,'').replace(/[\\\/:*?"<>|]/g,'_');$('dl').download=(n||'clean')+'.mp3'};
 $('go').onclick=async()=>{
- if(!file)return;const k=$('key').value.trim();if(!k){$('st').textContent='Введіть ключ адміна.';$('st').className='err';return}
+ if(!file)return;const k=$('key').value.trim();if(!k){$('kc').style.display='';return say('Введіть ключ адміна.',1)}
  try{if(!localStorage.getItem('sa'))localStorage.setItem('vckey',k)}catch(e){}
- if(file.size>40e6){$('st').textContent='Файл більший за 40 МБ.';$('st').className='err';return}
- $('go').disabled=true;$('res').style.display='none';$('st').className='';$('st').textContent='⏳ Обробка… це може тривати до хвилини.';
+ if(file.size>40e6)return say('Файл більший за 40 МБ.',1);
+ const src=file,p=document.querySelector('input[name=p]:checked').value;
+ $('go').disabled=true;$('go').textContent='Обробляю…';$('res').style.display='none';say('Це може тривати кілька хвилин.');
  try{
-  const r=await fetch('/vocal/api?preset='+$('p').value,{method:'POST',headers:{'x-key':k},body:file});
-  if(r.status===403){kc.style.display='';throw new Error('Невірний ключ адміна. Увійдіть в адмінку або введіть ключ вручну.')}
+  const r=await fetch('/vocal/api?preset='+p,{method:'POST',headers:{'x-key':k},body:src});
+  if(r.status===403){$('kc').style.display='';throw new Error('Невірний ключ адміна. Увійдіть в адмінку або введіть ключ вручну.')}
   if(r.status===501)throw new Error('Режим «Тільки голос» не налаштований: додайте REPLICATE_API_TOKEN у Render → Environment.');
   if(!r.ok)throw new Error('Помилка обробки ('+r.status+').');
   const u=URL.createObjectURL(await r.blob());
-  $('a0').src=URL.createObjectURL(file);$('a1').src=u;$('dl').href=u;
-  $('dl').download=file.name.replace(/\.[^.]+$/,'')+'-clean.mp3';
-  $('res').style.display='block';$('st').textContent='✅ Готово. Порівняйте «До» і «Після».';
- }catch(e){$('st').textContent=e.message;$('st').className='err'}
- $('go').disabled=false};
+  $('a0').src=URL.createObjectURL(src);$('a1').src=u;$('dl').href=u;
+  $('nm').value=src.name.replace(/\.[^.]+$/,'')+'-clean';
+  $('res').style.display='block';say('Готово. Порівняйте «До» і «Після».');
+ }catch(e){say(e.message,1)}
+ $('go').disabled=false;$('go').textContent='Очистити'};
 </script></body></html>
