@@ -21,8 +21,12 @@ a.dl{display:block;text-align:center;margin-top:10px;color:#8fa0ff}
  <input type="file" id="f" accept="audio/*" hidden>
  <div id="fn" style="margin-top:8px;font-size:14px"></div>
 </div>
-<div class="c"><label>Сила очищення</label>
- <select id="p"><option value="afull">🆓 Весь трек — відновлення Apollo (безкоштовно)</option><option value="vnat">✨ Натуральний голос — прибрати ШІ-артефакти (рекомендовано)</option><option value="vfull">✨ Натуральний голос — максимально (сильніше змінює голос)</option><option value="vlight">🎤 Тільки голос — легка (музика не чіпається)</option><option value="vmedium">🎤 Тільки голос — сильна</option><option value="light">Весь трек — легка</option><option value="medium">Весь трек — сильна</option></select></div>
+<div class="c"><label>Що робити з треком</label>
+ <select id="p">
+  <option value="afull">1. Весь трек — безкоштовно</option>
+  <option value="vnat">2. Тільки голос — точніше (платно)</option>
+ </select>
+ <div id="hint" style="margin-top:8px;font-size:13px;color:#9a9ab0"></div></div>
 <button id="go" disabled>Очистити</button>
 <div id="st"></div>
 <div class="c" id="res" style="display:none">
@@ -35,6 +39,8 @@ const $=i=>document.getElementById(i);let file=null;
 try{$('key').value=localStorage.getItem('sa')||localStorage.getItem('vckey')||''}catch(e){}
 const kc=$('key').closest('.c');if($('key').value)kc.style.display='none';
 const pick=f=>{if(!f)return;file=f;$('fn').textContent='📎 '+f.name+' ('+(f.size/1048576).toFixed(1)+' МБ)';$('go').disabled=false;$('st').textContent='';$('st').className=''};
+const HINT={afull:'Весь трек відновлюється за один крок. Музика не глушиться. Безкоштовно, без налаштувань. Спробуйте спочатку це.',vnat:'Голос відділяється від музики, чиститься окремо й повертається назад. Результат для голосу кращий, але потрібен ключ Replicate (≈1,3 цента за трек).'};
+const sh=()=>{$('hint').textContent=HINT[$('p').value]};$('p').onchange=sh;sh();
 $('drop').onclick=()=>$('f').click();$('f').onchange=e=>pick(e.target.files[0]);
 ['dragover','dragenter'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.add('on')}));
 ['dragleave','drop'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.remove('on')}));
