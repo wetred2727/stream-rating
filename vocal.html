@@ -22,7 +22,7 @@ a.dl{display:block;text-align:center;margin-top:10px;color:#8fa0ff}
  <div id="fn" style="margin-top:8px;font-size:14px"></div>
 </div>
 <div class="c"><label>Сила очищення</label>
- <select id="p"><option value="light">Легка</option><option value="medium">Сильна (різкіше прибирає «метал» і шипіння)</option></select></div>
+ <select id="p"><option value="afull">🆓 Весь трек — відновлення Apollo (безкоштовно)</option><option value="vnat">✨ Натуральний голос — прибрати ШІ-артефакти (рекомендовано)</option><option value="vfull">✨ Натуральний голос — максимально (сильніше змінює голос)</option><option value="vlight">🎤 Тільки голос — легка (музика не чіпається)</option><option value="vmedium">🎤 Тільки голос — сильна</option><option value="light">Весь трек — легка</option><option value="medium">Весь трек — сильна</option></select></div>
 <button id="go" disabled>Очистити</button>
 <div id="st"></div>
 <div class="c" id="res" style="display:none">
@@ -47,6 +47,7 @@ $('go').onclick=async()=>{
  try{
   const r=await fetch('/vocal/api?preset='+$('p').value,{method:'POST',headers:{'x-key':k},body:file});
   if(r.status===403){kc.style.display='';throw new Error('Невірний ключ адміна. Увійдіть в адмінку або введіть ключ вручну.')}
+  if(r.status===501)throw new Error('Режим «Тільки голос» не налаштований: додайте REPLICATE_API_TOKEN у Render → Environment.');
   if(!r.ok)throw new Error('Помилка обробки ('+r.status+').');
   const u=URL.createObjectURL(await r.blob());
   $('a0').src=URL.createObjectURL(file);$('a1').src=u;$('dl').href=u;
